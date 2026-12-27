@@ -1,8 +1,6 @@
-import { SpeechPractice } from "@/components/speech-practice";
-import Link from "next/link";
-import { BookMarked } from "lucide-react";
-import { PracticeTips, WhatWeMeasure } from "@/components/practice-tips";
-import { PlanPerks } from "@/components/plan-perks";
+import { PracticeLayout } from "@/components/practice-layout";
+
+export const metadata = { title: "Speech practice" };
 
 export default function SpeechPracticePage() {
   return (
@@ -13,28 +11,7 @@ export default function SpeechPracticePage() {
           Pick a format, get a random prompt, and speak. Six styles for everyday communication.
         </p>
       </div>
-      <div className="grid grid-cols-[minmax(0,1fr)] gap-6 lg:grid-cols-[minmax(0,1fr)_320px]">
-        <SpeechPractice />
-        <div className="animate-stagger space-y-4">
-          <PracticeTips set="speech" />
-          <WhatWeMeasure
-            items={[
-              { color: "bg-indigo-500", label: "Overall score", desc: "against criteria for the speech type" },
-              { color: "bg-emerald-500", label: "Pace", desc: "words per minute (audio & video)" },
-              { color: "bg-amber-500", label: "Filler words", desc: "um, uh, like — language-aware" },
-              { color: "bg-violet-500", label: "Eye contact & movement", desc: "video only, analysed on your device" },
-            ]}
-          />
-          <PlanPerks kind="speech" />
-          <Link
-            href={"/tips"}
-            className="flex items-center gap-3 rounded-2xl border border-orange-200 bg-orange-50 p-4 text-sm font-semibold text-orange-900 transition-colors hover:bg-orange-100 dark:border-orange-900/60 dark:bg-orange-950/30 dark:text-orange-200 dark:hover:bg-orange-900/30"
-          >
-            <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-orange-500 text-white"><BookMarked size={17} aria-hidden="true" /></span>
-            Speaking guides for all six speech types →
-          </Link>
-        </div>
-      </div>
+      <PracticeLayout kind="speech" />
     </main>
   );
 }

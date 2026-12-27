@@ -9,7 +9,7 @@ export type TipSet = "interview" | "speech";
 // observable technique, never as judgements about the person.
 const TIPS: Record<TipSet, { title: string; body: string }[]> = {
   interview: [
-    { title: "Use the STAR structure", body: "For behavioural questions: Situation, Task, Action, Result. Spend most of your time on the Action — what you specifically did." },
+    { title: "Use the STAR structure", body: "For behavioral questions: Situation, Task, Action, Result. Spend most of your time on the Action — what you specifically did." },
     { title: "Lead with the answer", body: "State your main point in the first sentence, then support it. Interviewers remember openings and conclusions best." },
     { title: "Quantify when you can", body: "\"Cut onboarding time from 3 weeks to 1\" lands harder than \"made onboarding faster\" — but only use numbers you can stand behind." },
     { title: "It's fine to pause", body: "Taking a few seconds to think before answering reads as considered, not unprepared. It also cuts filler words." },
@@ -26,8 +26,36 @@ const TIPS: Record<TipSet, { title: string; body: string }[]> = {
   ],
 };
 
-export function PracticeTips({ set }: { set: TipSet }) {
-  const tips = TIPS[set];
+/** Shown first once a speech type is chosen; the general tips follow. */
+const MODE_TIPS: Record<string, { title: string; body: string }[]> = {
+  persuasive: [
+    { title: "Say what you want first", body: "One sentence: what should the listener do or believe? Everything after it supports that." },
+    { title: "Answer the best objection", body: "Name the strongest reason to disagree, then respond to it. It earns more trust than ignoring it." },
+  ],
+  impromptu: [
+    { title: "Point, reason, example, point", body: "Take a side, say why, give one example, repeat your point. That's a complete answer in under a minute." },
+    { title: "Buy three seconds", body: "Pause and pick one idea before you speak. One developed idea beats four half ones." },
+  ],
+  storytelling: [
+    { title: "Start in the action", body: "Skip the background. Open at the moment something changed, then fill in only what's needed." },
+    { title: "Choose one concrete detail", body: "A smell, a sentence someone said, the time on the clock. One real detail does more than five adjectives." },
+  ],
+  presentation: [
+    { title: "Three points, announced", body: "Tell people what the three parts are, then signal each one as you reach it." },
+    { title: "Explain it to an outsider", body: "Swap each technical word for a plain one, or define it the first time you use it." },
+  ],
+  debate: [
+    { title: "Claim, evidence, impact", body: "State the claim, back it up, then say why it matters. Leaving out the last step loses most points." },
+    { title: "Rebut their best version", body: "Describe the other side fairly, then show where it fails." },
+  ],
+  pitch: [
+    { title: "Problem before product", body: "Name who has the problem and what it costs them, before you say what you offer." },
+    { title: "End with one ask", body: "A meeting, a trial, an introduction. Ask for one thing, clearly." },
+  ],
+};
+
+export function PracticeTips({ set, mode }: { set: TipSet; mode?: string | null }) {
+  const tips = [...((set === "speech" && mode && MODE_TIPS[mode]) || []), ...TIPS[set]];
   const [i, setI] = useState(0);
   const tip = tips[i];
 
@@ -67,7 +95,7 @@ export function WhatWeMeasure({ items }: { items: { color: string; label: string
   return (
     <div className="rounded-2xl border border-slate-100 p-5 dark:border-slate-800 dark:bg-slate-900">
       <p className="mb-3 text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">
-        What you&apos;ll get <span className="font-medium normal-case tracking-normal text-emerald-600 dark:text-emerald-400">· every plan</span>
+        What you&apos;ll get <span className="font-medium normal-case tracking-normal text-emerald-600 dark:text-emerald-400">· on every plan</span>
       </p>
       <ul className="space-y-2.5">
         {items.map((item) => (

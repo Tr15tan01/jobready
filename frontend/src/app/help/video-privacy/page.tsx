@@ -2,7 +2,7 @@ import Link from "next/link";
 import { Camera, Cpu, BarChart3, Trash2, CheckCircle2, XCircle } from "lucide-react";
 import { LogoWordmark } from "@/components/ui/logo";
 
-export const metadata = { title: "How video analysis works — JobReady" };
+export const metadata = { title: "How video analysis works" };
 
 // Each claim here describes what the code actually does — see
 // camera-coach.tsx and voice-recorder.tsx. Keep them in sync.

@@ -22,7 +22,7 @@ export async function generateMetadata({ params }: { params: Promise<Params> }):
   if (!g) return {};
   const url = `${SITE_URL}/tips/${g.slug}`;
   return {
-    title: `${g.title} | ${SITE_NAME}`,
+    title: g.title,
     description: g.description,
     keywords: g.keywords,
     alternates: { canonical: url },
@@ -208,7 +208,7 @@ export default async function GuidePage({ params }: { params: Promise<Params> })
             </section>
 
             <section className="rounded-3xl bg-gradient-to-br from-indigo-600 via-violet-600 to-fuchsia-600 p-6 text-white sm:p-8">
-              <h2 className="text-xl font-bold sm:text-2xl">Practise {g.label.toLowerCase()} with instant feedback</h2>
+              <h2 className="text-xl font-bold sm:text-2xl">Practice {g.label.toLowerCase()} with instant feedback</h2>
               <p className="mt-2 max-w-xl text-indigo-100">
                 {g.mode
                   ? "Get a random topic, speak for a minute, and get a score plus specific notes on structure, pace and filler words."
@@ -216,7 +216,7 @@ export default async function GuidePage({ params }: { params: Promise<Params> })
               </p>
               <div className="mt-5 flex flex-wrap gap-3">
                 <Link href={practiceHref} className="inline-flex items-center gap-2 rounded-xl bg-white px-5 py-3 text-sm font-semibold text-indigo-700 shadow hover:bg-indigo-50">
-                  <Mic size={16} aria-hidden="true" /> Practise now
+                  <Mic size={16} aria-hidden="true" /> Practice now
                 </Link>
                 <Link href="/register" className="inline-flex items-center gap-2 rounded-xl border border-white/40 px-5 py-3 text-sm font-semibold text-white hover:bg-white/10">
                   <Sparkles size={16} aria-hidden="true" /> New here? Create a free account
@@ -263,7 +263,7 @@ export default async function GuidePage({ params }: { params: Promise<Params> })
                 ))}
               </ul>
               <Link href={practiceHref} className={`mt-4 flex items-center justify-center gap-1.5 rounded-lg px-3 py-2 text-sm font-semibold text-white ${g.accent.tile}`}>
-                Practise this <ArrowRight size={14} aria-hidden="true" />
+                Practice this <ArrowRight size={14} aria-hidden="true" />
               </Link>
             </nav>
           </aside>

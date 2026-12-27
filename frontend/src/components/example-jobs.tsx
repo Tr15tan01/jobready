@@ -154,7 +154,7 @@ export function ExampleJobs({ onAdded }: { onAdded: () => void }) {
                     <LoadingButton
                       onClick={() => add(job.id)}
                       loading={adding === job.id}
-                      loadingText="Analysing..."
+                      loadingText="Analyzing..."
                       disabled={isAdded}
                       variant={isAdded ? "success" : "secondary"}
                       className="w-full text-xs"

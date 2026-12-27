@@ -2,7 +2,7 @@ import Link from "next/link";
 import { Monitor, Smartphone, Laptop, Mic, Video, ShieldCheck, AlertCircle } from "lucide-react";
 import { LogoWordmark } from "@/components/ui/logo";
 
-export const metadata = { title: "Allow camera & microphone — JobReady" };
+export const metadata = { title: "Allow camera & microphone" };
 
 const DEVICES = [
   {
@@ -100,7 +100,7 @@ export default function PermissionsHelpPage() {
           <div className="flex gap-3 rounded-xl border border-violet-200 bg-violet-50 p-4 dark:border-violet-900 dark:bg-violet-950/30">
             <Video className="shrink-0 text-violet-600" size={22} />
             <p className="text-sm text-slate-700 dark:text-slate-300">
-              <strong>Video answers</strong> need both. Video is analysed on your device and never uploaded.
+              <strong>Video answers</strong> need both. Video is analyzed on your device and never uploaded.
             </p>
           </div>
         </div>

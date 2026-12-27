@@ -19,7 +19,7 @@ export type Activity = {
   insights: { tone: "positive" | "tip" | "neutral"; text: string }[];
 };
 
-// One series colour (the chart palette's slot 1), stepped for dark mode.
+// One series color (the chart palette's slot 1), stepped for dark mode.
 const BAR = "fill-[#2a78d6] dark:fill-[#3987e5]";
 const BAR_BG = "bg-[#2a78d6] dark:bg-[#3987e5]";
 const STROKE = "stroke-[#2a78d6] dark:stroke-[#3987e5]";
@@ -41,12 +41,12 @@ function Card({ title, subtitle, children, className = "" }: { title: string; su
 export function ActivityStats({ a }: { a: Activity }) {
   const tiles = [
     { icon: Flame, label: "Current streak", value: `${a.streak.current} day${a.streak.current === 1 ? "" : "s"}`,
-      sub: a.streak.practised_today ? "Practised today ✓" : a.streak.current > 0 ? "Practise today to extend it" : "Start one today", tile: "bg-orange-500" },
+      sub: a.streak.practised_today ? "Practiced today ✓" : a.streak.current > 0 ? "Practice today to extend it" : "Start one today", tile: "bg-orange-500" },
     { icon: Trophy, label: "Longest streak", value: `${a.streak.longest} day${a.streak.longest === 1 ? "" : "s"}`, sub: "Your personal best", tile: "bg-amber-500" },
     { icon: CalendarDays, label: "Active days", value: String(a.totals.active_days), sub: `${a.totals.active_days_last_7} in the last 7 days`, tile: "bg-sky-600" },
     { icon: Clock, label: "Speaking time", value: `${Math.round(a.totals.practice_minutes)} min`, sub: `${a.totals.answers} answers in total`, tile: "bg-violet-600" },
     { icon: Target, label: "Average score", value: a.totals.average_score != null ? `${a.totals.average_score}/10` : "—", sub: `${a.totals.scored_answers} scored answers`, tile: "bg-indigo-600" },
-    { icon: Star, label: "Best score", value: a.totals.best_score != null ? `${a.totals.best_score}/10` : "—", sub: `${a.totals.completed_sessions} sessions finished`, tile: "bg-emerald-600" },
+    { icon: Star, label: "Best score", value: a.totals.best_score != null ? `${a.totals.best_score}/10` : "—", sub: `${a.totals.completed_sessions} session${a.totals.completed_sessions === 1 ? "" : "s"} finished`, tile: "bg-emerald-600" },
   ];
   return (
     <div className="animate-stagger grid grid-cols-2 gap-3 lg:grid-cols-3">

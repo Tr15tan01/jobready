@@ -176,7 +176,7 @@ export function ResumeWizard({ onCreated, onCancel }: { onCreated: () => void; o
                   <input className={input} value={exp.title} onChange={(e) => setExperience(experience.map((x, j) => j === i ? { ...x, title: e.target.value } : x))} />
                 </div>
                 <div>
-                  <label className={label}>Company / organisation</label>
+                  <label className={label}>Company / organization</label>
                   <input className={input} value={exp.company} onChange={(e) => setExperience(experience.map((x, j) => j === i ? { ...x, company: e.target.value } : x))} />
                 </div>
                 <div>
@@ -278,7 +278,7 @@ export function ResumeWizard({ onCreated, onCancel }: { onCreated: () => void; o
             <dt className="text-slate-400">Skills</dt><dd>{toList(skills).length}</dd>
           </dl>
           <p className="text-xs text-slate-400">
-            Uses 1 of your monthly AI resume generations (Free plan: 2 per month).
+            Creating it uses 1 of your AI-built resumes for this month.
           </p>
         </div>
       )}

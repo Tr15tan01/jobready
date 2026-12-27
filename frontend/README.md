@@ -13,6 +13,11 @@ Runs on http://localhost:3000 and expects the backend at
 to the public address of the site — the SEO speaking guides (`/tips`), sitemap and
 robots.txt use it.
 
+Set `NEXT_PUBLIC_LEGAL_NAME`, `NEXT_PUBLIC_CONTACT_EMAIL` and
+`NEXT_PUBLIC_LEGAL_COUNTRY` before launch: they fill in the privacy, terms and
+contact pages. Every `NEXT_PUBLIC_*` value is baked in at build time, so rebuild
+after changing one.
+
 ## Authentication
 
 Auth is issued and verified entirely by the **backend** — there is no

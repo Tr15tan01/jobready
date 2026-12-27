@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import Link from "next/link";
 import {
   FileText, Target, MessageSquare, Mic, Video, TrendingUp, ArrowRight, Check,
@@ -6,15 +7,17 @@ import {
 } from "lucide-react";
 import { SiteHeader } from "@/components/site-header";
 import { SiteFooter } from "@/components/site-footer";
+import { SITE_NAME } from "@/lib/site";
 import { SPEECH_TIPS_SLUG, INTERVIEW_TIPS_SLUG } from "@/lib/tips-slugs";
+import plans from "@/lib/plans.json";
 import { AppPreview, PrivacyIllustration } from "@/components/landing/illustrations";
 
 const FEATURES = [
   { icon: FileText, title: "Resume, done right", body: "Build one by answering a few questions, or upload yours. AI polishes wording — it never invents experience.", tone: "bg-emerald-600" },
   { icon: Target, title: "Transparent job matching", body: "See exactly why you match: required skills, experience and responsibilities, each scored and explained.", tone: "bg-amber-500" },
   { icon: MessageSquare, title: "Realistic interviews", body: "Questions one at a time, tailored to your role, with structured feedback after every answer.", tone: "bg-indigo-600" },
-  { icon: Mic, title: "Speech coaching", body: "Pace, filler words and clarity — language-aware, and never penalising an accent.", tone: "bg-rose-600" },
-  { icon: Video, title: "Private video coaching", body: "Eye contact and movement, analysed on your own device. Video is never uploaded.", tone: "bg-violet-600" },
+  { icon: Mic, title: "Speech coaching", body: "Pace and clarity, plus filler words on paid plans — language-aware, and never penalizing an accent.", tone: "bg-rose-600" },
+  { icon: Video, title: "Private video coaching", body: "See if you stay in frame, plus eye contact and movement on paid plans. Analyzed on your own device, never uploaded.", tone: "bg-violet-600" },
   { icon: TrendingUp, title: "Progress you can see", body: "Scores across sessions, recurring weak spots, and a day-by-day plan to fix them.", tone: "bg-sky-600" },
 ];
 
@@ -33,46 +36,29 @@ const FIELDS = [
   { icon: LineChart, label: "Analytics" }, { icon: ShoppingBag, label: "Marketing" },
 ];
 
-// Mirrors backend config (app/core/config.py). The landing page is static,
-// so it can't read the API at build time — keep these in sync. Signed-in
-// users see the live, config-driven version in Settings.
+// The same text the app shows in Settings. A backend test fails if this file
+// and the enforced limits ever disagree (tests/test_plan_economics.py).
 const PLANS = [
-  { name: "Free", price: "$0", tagline: "Everything you need to start", featured: false, cta: "Start free", items: [
-    "6 interviews a month, up to 5 questions each",
-    "12 speech sessions, 3 attempts each",
-    "10 speaking topics per speech type",
-    "12 job matches · 2 resume analyses · 2 AI-built resumes",
-    "Text, voice and video answers",
-    "Score and written feedback on every answer",
-    "Delivery summary: face in frame and pace",
-  ] },
-  { name: "Premium", price: "$19", tagline: "For an active job search", featured: true, cta: "Choose Premium", items: [
-    "12 interviews a month, up to 8 questions each",
-    "22 speech sessions, 5 attempts each",
-    "24 speaking topics per speech type",
-    "25 job matches · 10 resume analyses · 8 AI-built resumes",
-    "15 personalised learning plans a month",
-    "Full delivery analysis: eye contact, movement, filler words",
-    "Longer sessions with more retries",
-  ] },
-  { name: "Pro", price: "$49", tagline: "For intensive preparation", featured: false, cta: "Choose Pro", items: [
-    "25 interviews a month, up to 10 questions each",
-    "32 speech sessions, 8 attempts each",
-    "All 36 speaking topics per speech type",
-    "60 job matches · 25 resume analyses · 20 AI-built resumes",
-    "40 personalised learning plans a month",
-    "Full delivery analysis on every answer",
-    "Our longest sessions and most retries",
-  ] },
+  { ...plans.free, featured: false, cta: "Start free" },
+  { ...plans.premium, featured: true, cta: "Choose Premium" },
+  { ...plans.pro, featured: false, cta: "Choose Pro" },
 ];
 
 const FAQ = [
-  { q: "Is my interview video recorded?", a: "No. Video is analysed on your own device and never uploaded. We keep only a few summary numbers, such as how often your face was in frame." },
+  { q: "Is my interview video recorded?", a: "No. Video is analyzed on your own device and never uploaded. We keep only a few summary numbers, such as how often your face was in frame." },
   { q: "Does it work outside tech?", a: "Yes. Matching and interview questions adapt to your field — nursing, teaching, architecture, marketing and more." },
   { q: "Will the AI make things up on my resume?", a: "It's built not to. It rewords only what you give it and never adds employers, numbers or skills you didn't mention." },
   { q: "Can it guarantee I'll get the job?", a: "No, and be wary of anything that claims to. JobReady is coaching — it helps you prepare and improve." },
-  { q: "Can I delete my data?", a: "Any time, from Settings. Deleting your account removes everything in it permanently." },
+  { q: "Will the feedback invent stories for me?", a: "No. Suggested answers use only what you said. Where a detail is missing you get a [blank] to fill with your own, because you're the one who has to stand behind it." },
+  { q: "Can I cancel?", a: "Any time, in Settings. You keep the plan until the end of the month you paid for, then move to Free with your data intact." },
+  { q: "Can I export or delete my data?", a: "Yes, from Settings: download everything, delete single sessions, or delete your account and everything in it." },
 ];
+
+export const metadata: Metadata = {
+  title: { absolute: `Interview and speech practice with AI feedback | ${SITE_NAME}` },
+  description: "Practice job interviews and speeches out loud, get a score and specific fixes on every answer, and see how your resume fits a job. Free to start.",
+  alternates: { canonical: "/" },
+};
 
 export default function LandingPage() {
   return (
@@ -93,12 +79,12 @@ export default function LandingPage() {
               Get hired.
             </h1>
             <p className="mt-5 max-w-xl text-lg leading-relaxed text-slate-600 dark:text-slate-300">
-              Build a strong resume, see how you match real jobs, and practise interviews and
+              Build a strong resume, see how well you fit the jobs you want, and practice interviews and
               everyday speaking with feedback after every answer.
             </p>
             <div className="mt-8 flex flex-wrap gap-3">
               <Link href="/register" className="flex items-center gap-2 rounded-xl bg-indigo-600 px-6 py-3.5 text-sm font-semibold text-white shadow-lg shadow-indigo-600/25 transition hover:bg-indigo-700 motion-reduce:transition-none">
-                Start practising free <ArrowRight size={16} />
+                Start practicing free <ArrowRight size={16} />
               </Link>
               <a href="#how" className="rounded-xl border border-slate-200 px-6 py-3.5 text-sm font-semibold text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-900">
                 See how it works
@@ -148,7 +134,7 @@ export default function LandingPage() {
           <ol className="animate-stagger mt-12 grid gap-6 md:grid-cols-3">
             {[
               ["Tell us your role", "Set your job title, add a resume, and optionally a job you're applying for."],
-              ["Practise out loud", "Answer realistic questions by typing, speaking, or on camera."],
+              ["Practice out loud", "Answer realistic questions by typing, speaking, or on camera."],
               ["Improve every round", "Get a score and specific fixes, retry, and track your progress."],
             ].map(([title, body], i) => (
               <li key={title} className="relative rounded-2xl border border-slate-200 bg-white p-6 dark:border-slate-800 dark:bg-slate-900">
@@ -212,12 +198,12 @@ export default function LandingPage() {
         <div className="animate-stagger mt-12 grid gap-6 md:grid-cols-3">
           {PLANS.map((p) => (
             <div key={p.name} className={`relative flex flex-col rounded-2xl border-2 bg-white p-6 dark:bg-slate-900 ${p.featured ? "border-indigo-600 shadow-xl shadow-indigo-600/10" : "border-slate-200 dark:border-slate-800"}`}>
-              {p.featured && <span className="absolute -top-3 left-1/2 -translate-x-1/2 rounded-full bg-indigo-600 px-3 py-1 text-xs font-semibold text-white">Most popular</span>}
+              {p.featured && <span className="absolute -top-3 left-1/2 -translate-x-1/2 rounded-full bg-indigo-600 px-3 py-1 text-xs font-semibold text-white">Best for job seekers</span>}
               <h3 className="font-semibold text-slate-900 dark:text-white">{p.name}</h3>
               <p className="text-sm text-slate-500 dark:text-slate-400">{p.tagline}</p>
-              <p className="mt-4 text-4xl font-bold text-slate-900 dark:text-white">{p.price}<span className="text-base font-normal text-slate-500">/mo</span></p>
+              <p className="mt-4 text-4xl font-bold text-slate-900 dark:text-white">{p.price.replace("/mo", "")}<span className="text-base font-normal text-slate-500">/mo</span></p>
               <ul className="mt-6 flex-1 space-y-2.5">
-                {p.items.map((i) => (
+                {p.features.map((i) => (
                   <li key={i} className="flex gap-2 text-sm text-slate-700 dark:text-slate-300"><Check size={17} className="shrink-0 text-emerald-500" /> {i}</li>
                 ))}
               </ul>

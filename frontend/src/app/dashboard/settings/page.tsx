@@ -2,6 +2,9 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { useAuth } from "@/lib/auth-context";
+import { BillingSection } from "@/components/billing-section";
+import { DataSection } from "@/components/data-section";
+import { VerifyEmailPrompt } from "@/components/verify-email-prompt";
 import { LoadingButton, LoadingPanel } from "@/components/ui/spinner";
 import { FONT_SIZES, type FontSize, loadFontSize, saveFontSize } from "@/lib/font-size";
 import { API_URL } from "@/lib/api-client";
@@ -15,13 +18,12 @@ type Plan = {
   price: string;
   tagline: string;
   features: string[];
-  limits: { key: string; label: string; limit: number }[];
 };
 
 
 function UsageBar({ feature }: { feature: UsageFeature }) {
   const pct = feature.limit > 0 ? Math.min(100, (feature.used / feature.limit) * 100) : 0;
-  // Colour shifts as the allowance runs down, so "nearly out" is visible
+  // Color shifts as the allowance runs down, so "nearly out" is visible
   // at a glance rather than requiring the user to read the numbers.
   const tone = pct >= 100 ? "bg-red-500" : pct >= 75 ? "bg-amber-500" : "bg-emerald-500";
   return (
@@ -54,11 +56,6 @@ export default function SettingsPage() {
   const [pw, setPw] = useState({ current: "", next: "", confirm: "" });
   const [savingPw, setSavingPw] = useState(false);
   const [pwMsg, setPwMsg] = useState<{ ok: boolean; text: string } | null>(null);
-
-  const [upgrading, setUpgrading] = useState<string | null>(null);
-  const [upgradeError, setUpgradeError] = useState<string | null>(null);
-  const [deleting, setDeleting] = useState(false);
-  const [confirmDelete, setConfirmDelete] = useState(false);
 
   const headers = useCallback(
     () => ({ ...(token ? { Authorization: `Bearer ${token}` } : {}), "Content-Type": "application/json" }),
@@ -127,38 +124,6 @@ export default function SettingsPage() {
     }
   }
 
-  async function upgrade(targetPlan: string) {
-    setUpgrading(targetPlan);
-    setUpgradeError(null);
-    try {
-      const res = await fetch(`${API_URL}/api/v1/billing/checkout`, {
-        method: "POST",
-        headers: headers(),
-        body: JSON.stringify({ plan: targetPlan }),
-      });
-      if (!res.ok) {
-        const body = await res.json().catch(() => ({}));
-        setUpgradeError(body.detail ?? "Could not start checkout.");
-        return;
-      }
-      const { checkout_url } = await res.json();
-      window.location.href = checkout_url;
-    } catch {
-      setUpgradeError("Could not reach the server. Is the backend running?");
-    } finally {
-      setUpgrading(null);
-    }
-  }
-
-  async function deleteAccount() {
-    setDeleting(true);
-    const res = await fetch(`${API_URL}/api/v1/me`, { method: "DELETE", headers: headers() });
-    setDeleting(false);
-    if (res.ok) {
-      await logout("/");
-    }
-  }
-
   const currentPlan = usage?.plan ?? "free";
 
   return (
@@ -175,14 +140,8 @@ export default function SettingsPage() {
             <div className="space-y-3">
               <div>
                 <label className="mb-1 block text-xs text-slate-500 dark:text-slate-400">Email</label>
-                <p className="text-sm text-slate-700 dark:text-slate-300">
-                  {user?.email}
-                  {user?.email_verified === false && (
-                    <span className="ml-2 rounded bg-amber-100 px-1.5 py-0.5 text-xs text-amber-700 dark:bg-amber-900/40 dark:text-amber-300">
-                      unverified
-                    </span>
-                  )}
-                </p>
+                <p className="text-sm text-slate-700 dark:text-slate-300">{user?.email}</p>
+                <VerifyEmailPrompt />
               </div>
               <div>
                 <label htmlFor="name" className="mb-1 block text-xs text-slate-500 dark:text-slate-400">Full name</label>
@@ -281,82 +240,8 @@ export default function SettingsPage() {
             </section>
           )}
 
-          {/* Plans */}
-          <section id="plans" className="scroll-mt-24 rounded-xl border border-slate-100 p-6 dark:border-slate-800 dark:bg-slate-900">
-            <h2 className="mb-4 font-medium text-slate-900 dark:text-slate-50">Plans</h2>
-            {upgradeError && (
-              <p className="mb-3 rounded-lg bg-red-50 p-3 text-sm text-red-700 dark:bg-red-950/40 dark:text-red-300">
-                {upgradeError}
-              </p>
-            )}
-            <div className="grid gap-4 sm:grid-cols-3">
-              {plans.map((p) => {
-                const isCurrent = p.key === currentPlan;
-                const accent =
-                  p.key === "pro" ? "border-violet-300 dark:border-violet-800"
-                  : p.key === "premium" ? "border-indigo-300 dark:border-indigo-800"
-                  : "border-slate-200 dark:border-slate-700";
-                return (
-                  <div key={p.key} className={`rounded-lg border-2 p-4 ${isCurrent ? accent : "border-slate-200 dark:border-slate-700"}`}>
-                    <div className="mb-1 flex items-center justify-between">
-                      <p className="font-medium text-slate-900 dark:text-slate-50">{p.name}</p>
-                      {isCurrent && (
-                        <span className="rounded bg-emerald-100 px-1.5 py-0.5 text-xs font-medium text-emerald-700 dark:bg-emerald-900/40 dark:text-emerald-300">
-                          current
-                        </span>
-                      )}
-                    </div>
-                    <p className="text-lg font-semibold text-slate-900 dark:text-slate-50">{p.price}</p>
-                    <p className="mb-3 text-xs text-slate-500 dark:text-slate-400">{p.tagline}</p>
-                    <ul className="mb-3 space-y-1 text-xs text-slate-600 dark:text-slate-300">
-                      {p.features.map((f) => <li key={f}>• {f}</li>)}
-                    </ul>
-                    <ul className="mb-3 space-y-0.5 border-t border-slate-100 pt-2 text-xs text-slate-500 dark:border-slate-800 dark:text-slate-400">
-                      {p.limits.map((l) => <li key={l.key}>{l.label}: {l.limit}/mo</li>)}
-                    </ul>
-                    {!isCurrent && p.key !== "free" && (
-                      <LoadingButton
-                        onClick={() => upgrade(p.key)}
-                        loading={upgrading === p.key}
-                        loadingText="Redirecting..."
-                        variant={p.key === "pro" ? "accent" : "primary"}
-                        className="w-full text-xs"
-                      >
-                        Upgrade to {p.name}
-                      </LoadingButton>
-                    )}
-                  </div>
-                );
-              })}
-            </div>
-            <p className="mt-4 text-xs text-slate-400 dark:text-slate-500">
-              Checkout is handled securely by Paddle. You&apos;ll return here afterwards.
-            </p>
-          </section>
-
-          {/* Danger zone */}
-          <section className="rounded-xl border border-red-200 p-6 dark:border-red-900/50 dark:bg-slate-900">
-            <h2 className="mb-1 font-medium text-red-700 dark:text-red-400">Delete account</h2>
-            <p className="mb-4 text-xs text-slate-500 dark:text-slate-400">
-              Permanently removes your account and everything in it — resumes, jobs, interview
-              transcripts, scores and progress. This cannot be undone.
-            </p>
-            {!confirmDelete ? (
-              <LoadingButton variant="secondary" onClick={() => setConfirmDelete(true)}>
-                Delete my account
-              </LoadingButton>
-            ) : (
-              <div className="flex flex-wrap items-center gap-2">
-                <span className="text-sm text-slate-700 dark:text-slate-300">Are you sure?</span>
-                <LoadingButton variant="danger" onClick={deleteAccount} loading={deleting} loadingText="Deleting...">
-                  Yes, delete everything
-                </LoadingButton>
-                <LoadingButton variant="secondary" onClick={() => setConfirmDelete(false)}>
-                  Cancel
-                </LoadingButton>
-              </div>
-            )}
-          </section>
+          <BillingSection plans={plans} currentPlan={currentPlan} />
+          <DataSection />
         </div>
       )}
     </main>

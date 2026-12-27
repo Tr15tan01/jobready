@@ -5,11 +5,14 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { VoiceRecorder, type RecorderPhase } from "@/components/voice-recorder";
 import { CameraCoach, type VisualMetrics } from "@/components/camera-coach";
+import { EvaluationFeedback, type Evaluation } from "@/components/evaluation-feedback";
+import { Allowance } from "@/components/allowance";
+import { SessionReport } from "@/components/session-report";
 import { DeliveryReport, type SpeechMetrics } from "@/components/delivery-report";
 import { AnswerModeSelector, type AnswerMode } from "@/components/ui/answer-mode-selector";
 import { ModeCards, TONES, type ModeOption } from "@/components/ui/mode-cards";
 import { SessionHeader, SessionSummary } from "@/components/practice-session-ui";
-import { Megaphone, Zap, BookOpen, Presentation, Scale, Rocket, Mic, Shuffle, Lock, BookMarked, Sparkles, X } from "lucide-react";
+import { Megaphone, Zap, BookOpen, Presentation, Scale, Rocket, Mic, Shuffle, Lock, BookMarked, Sparkles } from "lucide-react";
 import { LoadingButton, LoadingPanel, Spinner } from "@/components/ui/spinner";
 import { API_URL } from "@/lib/api-client";
 import { tipsHref } from "@/lib/tips-slugs";
@@ -17,7 +20,7 @@ import { tipsHref } from "@/lib/tips-slugs";
 type TopicCounts = { free: number; premium: number; pro: number };
 type Mode = { value: string; label: string; topics?: TopicCounts };
 
-// Labels come from the API; icon, colour and one-line description are
+// Labels come from the API; icon, color and one-line description are
 // presentation, so they live here.
 const MODE_STYLE: Record<string, Omit<ModeOption, "value" | "label">> = {
   persuasive: { description: "Win someone over", icon: Megaphone, tone: TONES.rose },
@@ -29,13 +32,6 @@ const MODE_STYLE: Record<string, Omit<ModeOption, "value" | "label">> = {
 };
 const PLAN_NAMES: Record<string, string> = { free: "Free", premium: "Premium", pro: "Pro" };
 
-type Evaluation = {
-  score: number;
-  strengths: string[];
-  improvements: string[];
-  missing_points: string[];
-  suggested_answer: string | null;
-};
 
 const isAbort = (e: unknown) => e instanceof DOMException && e.name === "AbortError";
 
@@ -86,7 +82,7 @@ function TopicTiers({ counts, plan }: { counts: TopicCounts; plan: string }) {
   );
 }
 
-export function SpeechPractice() {
+export function SpeechPractice({ onStage }: { onStage?: (active: boolean, mode: string | null) => void }) {
   const { accessToken: token } = useAuth();
   const rootRef = useRef<HTMLDivElement | null>(null);
 
@@ -108,6 +104,8 @@ export function SpeechPractice() {
   const [answerId, setAnswerId] = useState<string | null>(null);
   const [answerText, setAnswerText] = useState("");
   const [evaluation, setEvaluation] = useState<Evaluation | null>(null);
+  // The attempt being improved on, kept on screen during "One more try".
+  const [previous, setPrevious] = useState<Evaluation | null>(null);
   const [scores, setScores] = useState<number[]>([]);
   const [starting, setStarting] = useState(false);
   const [scoring, setScoring] = useState(false);
@@ -150,6 +148,10 @@ export function SpeechPractice() {
   useEffect(() => {
     rootRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
   }, [stage]);
+  useEffect(() => {
+    onStage?.(stage === "active", selectedMode);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [stage, selectedMode]);
 
   // Stop any in-flight request if the page is left.
   useEffect(() => () => abortRef.current?.abort(), []);
@@ -179,6 +181,7 @@ export function SpeechPractice() {
     setPool(null);
     setAnswerText("");
     setScores([]);
+    setPrevious(null);
     setFinished(null);
     setScoring(false);
     setFinishing(false);
@@ -259,6 +262,7 @@ export function SpeechPractice() {
       if (res.ok) {
         const ev: Evaluation = await res.json();
         setEvaluation(ev);
+        setPrevious(null);
         setScores((s) => [...s, ev.score]);
       } else {
         await failWith(res);
@@ -293,6 +297,12 @@ export function SpeechPractice() {
       if (!isAbort(e)) setNotice("Couldn't reach the server. Check your connection and try again.");
       setScoring(false);
     }
+  }
+
+  /** Another go at the same topic. Written answers stay in the box to edit. */
+  function retry() {
+    setPrevious(evaluation);
+    resetAnswer();
   }
 
   /** Cancel while an answer is being scored: back to answering. */
@@ -392,10 +402,17 @@ export function SpeechPractice() {
           loading={starting}
           loadingText="Picking your topic..."
           disabled={!selectedMode}
+          aria-describedby="topic-hint"
           className="w-full sm:w-auto"
         >
           <Shuffle size={16} aria-hidden="true" /> Get a random topic
         </LoadingButton>
+        <p id="topic-hint" className="text-xs text-slate-500 dark:text-slate-400">
+          {selectedMode
+            ? "Looking at topics is free. A session counts once your first answer is scored."
+            : "Choose a speech type first."}
+        </p>
+        <Allowance feature="speech_practice" noun="speech sessions" />
       </div>
     );
   }
@@ -419,9 +436,10 @@ export function SpeechPractice() {
           onAgain={() => startPractice(selectedMode)}
           links={[
             { href: tipsHref(selectedMode), label: "Read the guide" },
-            { href: "/dashboard/progress", label: "View progress" },
+            { href: "/dashboard/history", label: "Past sessions" },
           ]}
         />
+        {scores.length > 0 && <SessionReport sessionId={sessionId} />}
         {starting && <p className="flex items-center gap-2 text-sm text-slate-500"><Spinner /> Picking your topic...</p>}
       </div>
     );
@@ -466,13 +484,22 @@ export function SpeechPractice() {
               <>
                 {" "}
                 <Link href="/dashboard/settings#plans" className="inline-flex items-center gap-1 font-semibold text-amber-700 underline dark:text-amber-400">
-                  <Lock size={11} aria-hidden="true" /> {pool.total - pool.available} more on paid plans
+                  <Lock size={11} aria-hidden="true" /> {pool.total - pool.available} more on {plan === "premium" ? "Pro" : "paid plans"}
                 </Link>
               </>
             )}
           </p>
         )}
       </div>
+
+      {!evaluation && !scoring && previous && (
+        <details className="rounded-xl border border-indigo-100 bg-indigo-50/60 p-4 dark:border-indigo-900 dark:bg-indigo-950/20" open>
+          <summary className="cursor-pointer text-sm font-semibold text-indigo-900 dark:text-indigo-200">
+            Your last attempt scored {previous.score}/10. What to change
+          </summary>
+          <div className="mt-3"><EvaluationFeedback evaluation={previous} /></div>
+        </details>
+      )}
 
       {scoring ? (
         <LoadingPanel label="Scoring your response..." onCancel={cancelScoring} cancelLabel="Cancel and answer again" />
@@ -492,8 +519,6 @@ export function SpeechPractice() {
               questionId={questionId!}
               token={token}
               onPhaseChange={setRecorderPhase}
-              onCancel={leaveSession}
-              cancelLabel="Cancel and leave"
               onResult={async (result) => {
                 setLastSpeech({ words_per_minute: result.words_per_minute, filler_word_count: result.filler_word_count });
                 setAnswerId(result.answer_id);
@@ -514,13 +539,6 @@ export function SpeechPractice() {
                 <LoadingButton onClick={submitTextAnswer} disabled={!answerText.trim()} className="w-full sm:w-auto">
                   Submit
                 </LoadingButton>
-                <button
-                  type="button"
-                  onClick={leaveSession}
-                  className="inline-flex min-h-10 items-center justify-center gap-1.5 rounded-lg border border-slate-200 px-4 text-sm font-medium text-slate-600 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800"
-                >
-                  <X size={15} aria-hidden="true" /> Cancel and leave
-                </button>
               </div>
             </>
           )}
@@ -530,34 +548,13 @@ export function SpeechPractice() {
           <p className="mb-3 text-2xl sm:text-3xl font-semibold text-slate-900 dark:text-slate-50">
             {evaluation.score}/10
           </p>
-          {evaluation.strengths.length > 0 && (
-            <div className="mb-2">
-              <p className="text-sm font-medium text-emerald-700 dark:text-emerald-400">Strong</p>
-              <ul className="list-inside list-disc text-sm text-slate-600 dark:text-slate-300">
-                {evaluation.strengths.map((s) => <li key={s}>{s}</li>)}
-              </ul>
-            </div>
-          )}
-          {evaluation.improvements.length > 0 && (
-            <div className="mb-2">
-              <p className="text-sm font-medium text-amber-700 dark:text-amber-400">Improve</p>
-              <ul className="list-inside list-disc text-sm text-slate-600 dark:text-slate-300">
-                {evaluation.improvements.map((s) => <li key={s}>{s}</li>)}
-              </ul>
-            </div>
-          )}
-          {evaluation.suggested_answer && (
-            <div className="mb-3 rounded-lg bg-slate-50 p-3 text-sm text-slate-700 dark:bg-slate-800 dark:text-slate-200">
-              <p className="mb-1 font-medium">Try a stronger version:</p>
-              {evaluation.suggested_answer}
-            </div>
-          )}
+          <EvaluationFeedback evaluation={evaluation} />
           <DeliveryReport visual={lastVisual} speech={lastSpeech} plan={plan} />
 
           <div className="mt-4 flex flex-col gap-2 sm:flex-row sm:flex-wrap">
             <button
               type="button"
-              onClick={() => { resetAnswer(); setAnswerText(""); }}
+              onClick={retry}
               className="inline-flex min-h-10 items-center justify-center rounded-lg border border-slate-200 px-4 text-sm font-medium hover:bg-slate-50 dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-800"
             >
               One more try

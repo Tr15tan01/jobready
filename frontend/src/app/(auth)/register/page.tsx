@@ -4,6 +4,7 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { useAuth } from "@/lib/auth-context";
 import { LoadingButton } from "@/components/ui/spinner";
+import { AuthLogo } from "@/components/auth-logo";
 import { API_URL } from "@/lib/api-client";
 import { AuthLoadingOverlay } from "@/components/auth-loading-overlay";
 import { Turnstile, TURNSTILE_SITE_KEY } from "@/components/turnstile";
@@ -56,6 +57,7 @@ export default function RegisterPage() {
   return (
     <main className="mx-auto flex min-h-screen max-w-sm flex-col justify-center px-6 dark:bg-slate-950">
       <AuthLoadingOverlay show={loading} title="Creating your account…" />
+      <AuthLogo />
       <h1 className="mb-1 text-2xl font-semibold text-slate-900 dark:text-slate-50">Create your account</h1>
       <p className="mb-8 text-sm text-slate-500 dark:text-slate-400">Start preparing smarter, for free.</p>
 
@@ -143,9 +145,18 @@ export default function RegisterPage() {
         >
           Create account
         </LoadingButton>
+        {captchaPending && (
+          <p className="text-center text-xs text-slate-500 dark:text-slate-400">
+            The button turns on once the check above has finished.
+          </p>
+        )}
       </form>
 
       <p className="mt-6 text-center text-sm text-slate-500 dark:text-slate-400">
+        By creating an account you accept the <a href="/terms" className="underline">terms</a> and{" "}
+        <a href="/privacy" className="underline">privacy policy</a>.
+      </p>
+      <p className="mt-3 text-center text-sm text-slate-500 dark:text-slate-400">
         Already have an account? <a href="/login" className="font-medium text-slate-900 dark:text-slate-100">Log in</a>
       </p>
     </main>

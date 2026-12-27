@@ -8,6 +8,8 @@ import { Logo } from "@/components/ui/logo";
  * Full-screen loader for sign-in and sign-up. A spinner inside the button
  * is easy to miss; this makes it unmistakable that something is happening.
  * After a few seconds it explains why it might be slow.
+ * No backdrop blur: behind a spinning animation it is redrawn every frame,
+ * which freezes machines without a GPU for over a minute.
  */
 export function AuthLoadingOverlay({ show, title }: { show: boolean; title: string }) {
   const [slow, setSlow] = useState(false);
@@ -23,7 +25,7 @@ export function AuthLoadingOverlay({ show, title }: { show: boolean; title: stri
     <div
       role="status"
       aria-live="assertive"
-      className="animate-fade-in fixed inset-0 z-[70] flex flex-col items-center justify-center gap-5 bg-white/85 px-6 text-center backdrop-blur-md dark:bg-slate-950/85"
+      className="animate-fade-in fixed inset-0 z-[70] flex flex-col items-center justify-center gap-5 bg-white px-6 text-center dark:bg-slate-950"
     >
       <div className="relative flex items-center justify-center">
         <GradientSpinner size={88} />

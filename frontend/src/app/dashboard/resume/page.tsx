@@ -1,6 +1,8 @@
 import { getDictionary } from "@/lib/i18n/config";
 import { ResumeManager } from "@/components/resume-manager";
 
+export const metadata = { title: "Resume" };
+
 export default function ResumePage() {
   const locale = "en" as const;
   const t = getDictionary(locale);

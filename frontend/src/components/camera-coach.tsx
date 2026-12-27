@@ -8,7 +8,7 @@ const MODEL_URL =
   "https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/1/face_landmarker.task";
 const WASM_URL = "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.17/wasm";
 const DEVICE_KEY = "jr_camera_device";
-// Analyse ~10 frames a second: plenty for coaching signals, and far lighter
+// Analyze ~10 frames a second: plenty for coaching signals, and far lighter
 // on low-end laptops and phones than every animation frame.
 const SAMPLE_EVERY_MS = 100;
 
@@ -28,7 +28,7 @@ type Sample = { faceVisible: boolean; yaw: number; noseX: number; noseY: number 
 type Status = "starting" | "running" | "preview-only" | "error";
 type Landmarker = import("@mediapipe/tasks-vision").FaceLandmarker;
 
-function summarise(samples: Sample[]): VisualMetrics | null {
+function summarize(samples: Sample[]): VisualMetrics | null {
   if (samples.length === 0) return null;
   const visible = samples.filter((s) => s.faceVisible);
   const facePct = Math.round((visible.length / samples.length) * 100);
@@ -42,7 +42,7 @@ function summarise(samples: Sample[]): VisualMetrics | null {
   const avg = visible.length > 1 ? jitter / (visible.length - 1) : 0;
   const movement = Math.min(100, Math.round((avg / HEAD_MOVEMENT_JITTER_THRESHOLD) * 100));
 
-  // Observable-behaviour language only.
+  // Observable-behavior language only.
   const notes: string[] = [];
   if (facePct < 70) notes.push("Your face left the frame for parts of this answer.");
   if (eyePct < 50) notes.push("Your gaze moved away from the camera frequently.");
@@ -228,7 +228,7 @@ export function CameraCoach({
       if (videoRef.current) videoRef.current.srcObject = null;
       landmarkerRef.current?.close();
       landmarkerRef.current = null;
-      onMetricsRef.current(summarise(samplesRef.current));
+      onMetricsRef.current(summarize(samplesRef.current));
       samplesRef.current = [];
     };
   }, [active, attempt, deviceId]);
@@ -293,7 +293,7 @@ export function CameraCoach({
       <p className="flex items-center gap-2 bg-violet-50 px-3 py-2 text-xs text-violet-800 dark:bg-violet-950/50 dark:text-violet-200">
         <ShieldCheck size={14} className="shrink-0" aria-hidden="true" />
         <span>
-          Analysed on your device. Video is never recorded or uploaded.{" "}
+          Analyzed on your device. Video is never recorded or uploaded.{" "}
           <a href="/help/video-privacy" className="font-medium underline">How it works</a>
         </span>
       </p>

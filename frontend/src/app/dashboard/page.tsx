@@ -19,6 +19,11 @@ type ProgressSummary = {
   technical_readiness_pct: number | null;
   recommended_next_action: string | null;
   weakest_areas: string[];
+  readiness_min_sessions: number;
+  readiness_min_answers: number;
+  interviews_counted: number;
+  communication_sessions_counted: number;
+  technical_interviews_counted: number;
 };
 
 const ACTIONS = [
@@ -77,6 +82,8 @@ export default function DashboardPage() {
     }
   }
 
+  // Readiness needs several sessions: one lucky answer isn't readiness.
+  const waiting = (n = 0, what: string) => `${n} of ${summary?.readiness_min_sessions ?? 3} ${what} needed`;
   const hasAnyData = summary != null && (summary.resume_match_pct != null || summary.interview_readiness_pct != null);
   const firstName = user?.full_name?.split(" ")[0];
 
@@ -168,7 +175,7 @@ export default function DashboardPage() {
           </h2>
           <Link href="/tips" className="text-sm font-semibold text-orange-700 hover:underline dark:text-orange-300">All guides →</Link>
         </div>
-        <p className="mt-1 text-sm text-slate-600 dark:text-slate-400">Structures, drills and research for every kind of speech — read one before you practise.</p>
+        <p className="mt-1 text-sm text-slate-600 dark:text-slate-400">Structures, drills and research for every kind of speech — read one before you practice.</p>
         <ul className="mt-3 flex flex-wrap gap-2">
           {GUIDES.map((g) => {
             const GIcon = GUIDE_ICON[g.slug] ?? Mic;
@@ -186,7 +193,8 @@ export default function DashboardPage() {
 
       {/* Scores */}
       <section className="mt-8">
-        <h2 className="mb-3 font-semibold text-slate-900 dark:text-slate-50">Your readiness</h2>
+        <h2 className="font-semibold text-slate-900 dark:text-slate-50">Your readiness</h2>
+        <p className="mb-3 mt-0.5 text-xs text-slate-500 dark:text-slate-400">Based on your last five sessions, with the newest counting most.</p>
         {loading ? (
           <div className="animate-stagger grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
             {[0, 1, 2, 3].map((i) => (
@@ -198,9 +206,9 @@ export default function DashboardPage() {
         ) : (
           <div className="animate-stagger grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
             <MetricCard label="Resume Match" value={summary?.resume_match_pct ?? null} hint="Add a job to see how your resume matches" />
-            <MetricCard label="Interview Readiness" value={summary?.interview_readiness_pct ?? null} hint="Complete a practice interview" />
-            <MetricCard label="Communication" value={summary?.communication_pct ?? null} hint="Measured from your practice answers" />
-            <MetricCard label="Technical Readiness" value={summary?.technical_readiness_pct ?? null} hint="Measured from your practice answers" />
+            <MetricCard label="Interview Readiness" value={summary?.interview_readiness_pct ?? null} hint={waiting(summary?.interviews_counted, `interviews with at least ${summary?.readiness_min_answers ?? 3} answers`)} />
+            <MetricCard label="Communication" value={summary?.communication_pct ?? null} hint={waiting(summary?.communication_sessions_counted, "practice sessions")} />
+            <MetricCard label="Technical Readiness" value={summary?.technical_readiness_pct ?? null} hint={waiting(summary?.technical_interviews_counted, "technical interviews")} />
           </div>
         )}
       </section>
@@ -209,7 +217,7 @@ export default function DashboardPage() {
         <div className="mt-6">
           <EmptyState
             title="Nothing to measure yet"
-            description="Your readiness scores appear once you've practised. A short interview or speech session takes a few minutes and gives you a baseline to improve on."
+            description="Your readiness scores appear once you've practiced. A short interview or speech session takes a few minutes and gives you a baseline to improve on."
             actionLabel="Start your first practice"
             actionHref="/dashboard/interview"
           />

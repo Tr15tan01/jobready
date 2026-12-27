@@ -1,5 +1,7 @@
 import { LearningPlanView } from "@/components/learning-plan-view";
 
+export const metadata = { title: "Learning plan" };
+
 export default function LearningPlanPage() {
   return (
     <main className="mx-auto max-w-3xl px-4 py-8 sm:px-6 sm:py-10">

@@ -28,6 +28,8 @@ export type CurrentUser = {
   locale: string;
   is_admin: boolean;
   email_verified: boolean;
+  /** False when the server has no email provider, so verification can't work. */
+  email_enabled: boolean;
 };
 
 type AuthContextValue = {

@@ -71,7 +71,7 @@ export function AppPreview() {
 
 export function PrivacyIllustration() {
   const steps = [
-    { icon: Cpu, label: "Analysed on your device", tone: "bg-indigo-600" },
+    { icon: Cpu, label: "Analyzed on your device", tone: "bg-indigo-600" },
     { icon: ShieldCheck, label: "Video never uploaded", tone: "bg-emerald-600" },
     { icon: Trash2, label: "Audio discarded", tone: "bg-rose-600" },
   ];

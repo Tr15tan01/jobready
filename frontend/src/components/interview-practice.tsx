@@ -4,11 +4,14 @@ import { useAuth } from "@/lib/auth-context";
 import { useCallback, useEffect, useState, useRef } from "react";
 import { VoiceRecorder, type RecorderPhase } from "@/components/voice-recorder";
 import { CameraCoach, type VisualMetrics } from "@/components/camera-coach";
+import { EvaluationFeedback, type Evaluation } from "@/components/evaluation-feedback";
+import { Allowance } from "@/components/allowance";
+import { SessionReport } from "@/components/session-report";
 import { DeliveryReport, type SpeechMetrics } from "@/components/delivery-report";
 import { AnswerModeSelector, type AnswerMode } from "@/components/ui/answer-mode-selector";
 import { ModeCards, TONES, type ModeOption } from "@/components/ui/mode-cards";
 import { SessionHeader, SessionSummary } from "@/components/practice-session-ui";
-import { Users, Brain, Handshake, MessageCircle, Target, X, BookMarked } from "lucide-react";
+import { Users, Brain, Handshake, MessageCircle, Target, BookMarked } from "lucide-react";
 import Link from "next/link";
 import { LoadingButton, LoadingPanel, Spinner } from "@/components/ui/spinner";
 import { API_URL } from "@/lib/api-client";
@@ -25,19 +28,11 @@ const MODES: ModeOption[] = [
 type Job = { id: string; title: string; company: string | null };
 
 type Question = { id: string; prompt: string; category: string | null };
-type Evaluation = {
-  score: number;
-  strengths: string[];
-  improvements: string[];
-  missing_points: string[];
-  suggested_answer: string | null;
-  practice_focus: string | null;
-};
 
 
 const isAbort = (e: unknown) => e instanceof DOMException && e.name === "AbortError";
 
-export function InterviewPractice() {
+export function InterviewPractice({ onStage }: { onStage?: (active: boolean, mode: string | null) => void }) {
   const { accessToken: token } = useAuth();
   const rootRef = useRef<HTMLDivElement | null>(null);
 
@@ -61,6 +56,8 @@ export function InterviewPractice() {
   const [answerText, setAnswerText] = useState("");
   const [answerId, setAnswerId] = useState<string | null>(null);
   const [evaluation, setEvaluation] = useState<Evaluation | null>(null);
+  // The attempt being improved on, kept on screen during "One more try".
+  const [previous, setPrevious] = useState<Evaluation | null>(null);
   const [scores, setScores] = useState<number[]>([]);
   const [starting, setStarting] = useState(false);
   const [scoring, setScoring] = useState(false);
@@ -98,6 +95,10 @@ export function InterviewPractice() {
   useEffect(() => {
     rootRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
   }, [stage]);
+  useEffect(() => {
+    onStage?.(stage === "active", mode);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [stage, mode]);
 
   useEffect(() => () => abortRef.current?.abort(), []);
 
@@ -125,6 +126,7 @@ export function InterviewPractice() {
     setQuestionCount(0);
     setAnswerText("");
     setScores([]);
+    setPrevious(null);
     setCompleted(null);
     setScoring(false);
     setNexting(false);
@@ -188,6 +190,7 @@ export function InterviewPractice() {
       if (res.ok) {
         const ev: Evaluation = await res.json();
         setEvaluation(ev);
+        setPrevious(null);
         setScores((s) => [...s, ev.score]);
       } else {
         await failWith(res);
@@ -231,8 +234,9 @@ export function InterviewPractice() {
     resetAnswer();
   }
 
+  /** Another go at the same question. Written answers stay in the box to edit. */
   function retry() {
-    setAnswerText("");
+    setPrevious(evaluation);
     resetAnswer();
   }
 
@@ -251,6 +255,7 @@ export function InterviewPractice() {
       setQuestion(await res.json());
       setQuestionCount((n) => n + 1);
       setAnswerText("");
+      setPrevious(null);
       resetAnswer();
     } catch (e) {
       if (!isAbort(e)) setNotice("Couldn't reach the server. Check your connection and try again.");
@@ -324,7 +329,7 @@ export function InterviewPractice() {
         <div className="rounded-xl border border-slate-100 p-4 sm:p-6 dark:border-slate-800 dark:bg-slate-900">
           <div className="mb-5">
             <label htmlFor="target-role" className="mb-2 flex items-center gap-1.5 text-sm font-medium text-slate-700 dark:text-slate-300">
-              <Target size={15} className="text-rose-500" /> What are you practising for?
+              <Target size={15} className="text-rose-500" /> What are you practicing for?
             </label>
             <select
               id="target-role"
@@ -368,6 +373,7 @@ export function InterviewPractice() {
               <BookMarked size={15} aria-hidden="true" /> Interview answer guide
             </Link>
           </div>
+          <p className="mt-3"><Allowance feature="interview_session" noun="interviews" note="An interview counts once it starts." /></p>
         </div>
       </div>
     );
@@ -391,9 +397,10 @@ export function InterviewPractice() {
           onAgain={startSession}
           links={[
             { href: "/dashboard/jobs", label: "Choose a job" },
-            { href: "/dashboard/progress", label: "View progress" },
+            { href: "/dashboard/history", label: "Past sessions" },
           ]}
         />
+        {scores.length > 0 && <SessionReport sessionId={sessionId} />}
         {starting && <p className="flex items-center gap-2 text-sm text-slate-500"><Spinner /> Preparing your first question...</p>}
       </div>
     );
@@ -416,10 +423,19 @@ export function InterviewPractice() {
         <p className="text-base sm:text-lg text-slate-900 dark:text-slate-50">{question?.prompt}</p>
       </div>
 
+      {!evaluation && !scoring && previous && (
+        <details className="rounded-xl border border-indigo-100 bg-indigo-50/60 p-4 dark:border-indigo-900 dark:bg-indigo-950/20" open>
+          <summary className="cursor-pointer text-sm font-semibold text-indigo-900 dark:text-indigo-200">
+            Your last attempt scored {previous.score}/10. What to change
+          </summary>
+          <div className="mt-3"><EvaluationFeedback evaluation={previous} /></div>
+        </details>
+      )}
+
       {nexting ? (
         <LoadingPanel label="Preparing your next question..." onCancel={cancelNext} cancelLabel="Cancel" />
       ) : scoring ? (
-        <LoadingPanel label="Analysing your answer..." onCancel={cancelScoring} cancelLabel="Cancel and answer again" />
+        <LoadingPanel label="Analyzing your answer..." onCancel={cancelScoring} cancelLabel="Cancel and answer again" />
       ) : !evaluation ? (
         <div className="rounded-xl border border-slate-100 p-4 dark:border-slate-800 dark:bg-slate-900">
           {answerMode === "video" && (
@@ -437,8 +453,6 @@ export function InterviewPractice() {
               questionId={question.id}
               token={token}
               onPhaseChange={setRecorderPhase}
-              onCancel={leaveSession}
-              cancelLabel="Cancel and leave"
               onResult={async (result) => {
                 setLastSpeech({ words_per_minute: result.words_per_minute, filler_word_count: result.filler_word_count });
                 setAnswerId(result.answer_id);
@@ -459,13 +473,6 @@ export function InterviewPractice() {
                 <LoadingButton onClick={submitAnswer} disabled={!answerText.trim()} className="w-full sm:w-auto">
                   Submit answer
                 </LoadingButton>
-                <button
-                  type="button"
-                  onClick={leaveSession}
-                  className="inline-flex min-h-10 items-center justify-center gap-1.5 rounded-lg border border-slate-200 px-4 text-sm font-medium text-slate-600 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800"
-                >
-                  <X size={15} aria-hidden="true" /> Cancel and leave
-                </button>
               </div>
             </>
           )}
@@ -473,33 +480,7 @@ export function InterviewPractice() {
       ) : (
         <div className="animate-fade-in rounded-xl border border-slate-100 p-4 sm:p-6 dark:border-slate-800 dark:bg-slate-900">
           <p className="mb-3 text-2xl sm:text-3xl font-semibold text-slate-900 dark:text-slate-50">{evaluation.score}/10</p>
-          {evaluation.strengths.length > 0 && (
-            <div className="mb-2">
-              <p className="text-sm font-medium text-emerald-700 dark:text-emerald-400">Strong</p>
-              <ul className="list-inside list-disc text-sm text-slate-600 dark:text-slate-300">
-                {evaluation.strengths.map((s) => <li key={s}>{s}</li>)}
-              </ul>
-            </div>
-          )}
-          {evaluation.improvements.length > 0 && (
-            <div className="mb-2">
-              <p className="text-sm font-medium text-amber-700 dark:text-amber-400">Improve</p>
-              <ul className="list-inside list-disc text-sm text-slate-600 dark:text-slate-300">
-                {evaluation.improvements.map((s) => <li key={s}>{s}</li>)}
-              </ul>
-            </div>
-          )}
-          {evaluation.suggested_answer && (
-            <div className="mb-3 rounded-lg bg-slate-50 p-3 text-sm text-slate-700 dark:bg-slate-800 dark:text-slate-200">
-              <p className="mb-1 font-medium">Try a stronger version:</p>
-              {evaluation.suggested_answer}
-            </div>
-          )}
-          {evaluation.practice_focus && (
-            <p className="mb-3 rounded-lg bg-indigo-50 p-3 text-sm text-indigo-900 dark:bg-indigo-950/40 dark:text-indigo-200">
-              <span className="font-semibold">Practise next:</span> {evaluation.practice_focus}
-            </p>
-          )}
+          <EvaluationFeedback evaluation={evaluation} />
           <DeliveryReport visual={lastVisual} speech={lastSpeech} plan={plan} />
 
           <div className="mt-4 flex flex-col gap-2 sm:flex-row sm:flex-wrap">

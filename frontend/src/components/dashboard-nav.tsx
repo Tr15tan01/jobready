@@ -11,7 +11,7 @@ import { LogoWordmark } from "@/components/ui/logo";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { useAuth } from "@/lib/auth-context";
 
-// `tone` is the solid colour (drawer icon tile, active desktop pill);
+// `tone` is the solid color (drawer icon tile, active desktop pill);
 // `soft` is the tinted resting state of the desktop pill. Full class strings
 // so Tailwind keeps them.
 const LINKS = [

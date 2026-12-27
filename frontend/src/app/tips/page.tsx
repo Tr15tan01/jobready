@@ -12,7 +12,7 @@ const DESCRIPTION =
   "Research-backed guides for every kind of speaking — persuasive speeches, impromptu answers, storytelling, presentations, debate, elevator pitches and job interviews.";
 
 export const metadata: Metadata = {
-  title: `${TITLE} | ${SITE_NAME}`,
+  title: TITLE,
   description: DESCRIPTION,
   keywords: ["public speaking tips", "how to speak better", "speaking skills", "communication skills", "presentation tips", "interview tips"],
   alternates: { canonical: `${SITE_URL}/tips` },
@@ -109,12 +109,12 @@ export default function TipsHubPage() {
 
         <section className="px-4 pb-20 sm:px-6">
           <div className="mx-auto max-w-4xl rounded-3xl bg-gradient-to-br from-indigo-600 via-violet-600 to-fuchsia-600 px-6 py-12 text-center text-white">
-            <h2 className="text-2xl font-bold sm:text-3xl">Reading helps. Practising changes things.</h2>
+            <h2 className="text-2xl font-bold sm:text-3xl">Reading helps. Practicing changes things.</h2>
             <p className="mx-auto mt-3 max-w-lg text-indigo-100">
               Get a random topic, speak, and receive a score with specific feedback on structure, pace and filler words — free.
             </p>
             <Link href="/register" className="mt-6 inline-flex items-center gap-2 rounded-xl bg-white px-6 py-3 text-sm font-semibold text-indigo-700 shadow-lg hover:bg-indigo-50">
-              <Sparkles size={16} aria-hidden="true" /> Start practising free
+              <Sparkles size={16} aria-hidden="true" /> Start practicing free
             </Link>
           </div>
         </section>

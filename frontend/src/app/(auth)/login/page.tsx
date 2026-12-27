@@ -3,6 +3,7 @@
 import { Suspense, useEffect, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useAuth } from "@/lib/auth-context";
+import { AuthLogo } from "@/components/auth-logo";
 import { API_URL } from "@/lib/api-client";
 import { LoadingButton } from "@/components/ui/spinner";
 import { AuthLoadingOverlay } from "@/components/auth-loading-overlay";
@@ -52,6 +53,7 @@ function LoginForm() {
   return (
     <main className="mx-auto flex min-h-screen max-w-sm flex-col justify-center px-6 dark:bg-slate-950">
       <AuthLoadingOverlay show={loading} title="Signing you in…" />
+      <AuthLogo />
       <h1 className="mb-1 text-2xl font-semibold text-slate-900 dark:text-slate-50">Welcome back</h1>
       <p className="mb-8 text-sm text-slate-500 dark:text-slate-400">Log in to keep practicing with JobReady.</p>
       {reasonText && (

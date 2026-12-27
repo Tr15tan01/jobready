@@ -1,6 +1,11 @@
 import { SiteHeader } from "@/components/site-header";
 import { SiteFooter } from "@/components/site-footer";
 
+export const metadata = {
+  title: "About",
+  description: "Why JobReady exists, how its AI feedback works, and what it will never do.",
+};
+
 export default function AboutPage() {
   return (
     <div className="min-h-screen bg-white dark:bg-slate-950">
@@ -21,7 +26,7 @@ export default function AboutPage() {
       <h2>Candidate-first, AI-assisted</h2>
       <p>
         AI in JobReady assists — it does not decide. It never invents experience you didn&apos;t
-        have, never claims to predict whether you&apos;ll get hired, and never infers protected
+        have (missing details are left as blanks for you to fill), never claims to predict whether you&apos;ll get hired, and never infers protected
         characteristics like race, gender, age, or disability.
       </p>
       <h2>Privacy by design</h2>

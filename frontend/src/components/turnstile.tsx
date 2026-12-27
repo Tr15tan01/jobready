@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 
 /**
  * Cloudflare Turnstile captcha. Renders nothing when
@@ -44,11 +44,18 @@ export function Turnstile({ onToken }: { onToken: (token: string | null) => void
   const ref = useRef<HTMLDivElement>(null);
   const onTokenRef = useRef(onToken);
   onTokenRef.current = onToken;
+  const [failed, setFailed] = useState(false);
+  const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
     if (!TURNSTILE_SITE_KEY) return;
     let widgetId: string | null = null;
     let cancelled = false;
+    const fail = () => {
+      if (cancelled) return;
+      onTokenRef.current(null);
+      setFailed(true);
+    };
 
     loadScript()
       .then(() => {
@@ -56,20 +63,37 @@ export function Turnstile({ onToken }: { onToken: (token: string | null) => void
         widgetId = window.turnstile.render(ref.current, {
           sitekey: TURNSTILE_SITE_KEY,
           theme: "auto",
-          callback: (token: string) => onTokenRef.current(token),
+          callback: (token: string) => { setFailed(false); onTokenRef.current(token); },
           "expired-callback": () => onTokenRef.current(null),
-          "error-callback": () => onTokenRef.current(null),
+          "error-callback": fail,
+          "unsupported-callback": fail,
         });
       })
-      .catch(() => onTokenRef.current(null));
+      .catch(fail);
 
     return () => {
       cancelled = true;
       onTokenRef.current(null);
       if (widgetId && window.turnstile) window.turnstile.remove(widgetId);
     };
-  }, []);
+  }, [attempt]);
 
   if (!TURNSTILE_SITE_KEY) return null;
-  return <div ref={ref} className="flex min-h-[65px] justify-center" />;
+  return (
+    <div>
+      <div ref={ref} className="flex min-h-[65px] justify-center" />
+      {failed && (
+        <p role="alert" className="mt-2 text-sm text-red-600 dark:text-red-400">
+          The check that you&apos;re human couldn&apos;t finish. An ad blocker, VPN or strict network can cause this.{" "}
+          <button
+            type="button"
+            onClick={() => { setFailed(false); setAttempt((n) => n + 1); }}
+            className="font-semibold underline"
+          >
+            Try again
+          </button>
+        </p>
+      )}
+    </div>
+  );
 }

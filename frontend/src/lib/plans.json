@@ -1,0 +1,49 @@
+{
+  "free": {
+    "name": "Free",
+    "price": "$0",
+    "tagline": "Try it properly, no card needed.",
+    "features": [
+      "3 interviews a month, up to 5 questions each",
+      "5 speech sessions a month, 3 attempts each",
+      "10 topics per speech type",
+      "5 job matches · 2 resume analyses · 2 AI-built resumes",
+      "1 personalized learning plan a month",
+      "Score, strengths and improvements on every answer",
+      "Full feedback on the first question of each session",
+      "Session report with your biggest weakness",
+      "Text, voice and video answers, with video analyzed on your device"
+    ]
+  },
+  "premium": {
+    "name": "Premium",
+    "price": "$19/mo",
+    "tagline": "For an active job search.",
+    "features": [
+      "20 interviews a month, up to 8 questions each",
+      "30 speech sessions a month, 5 attempts each",
+      "24 topics per speech type",
+      "25 job matches · 10 resume analyses · 8 AI-built resumes",
+      "15 personalized learning plans a month",
+      "A stronger version of every answer, built only from what you said",
+      "Score breakdown on every answer: see exactly where points were lost",
+      "Grammar and wording fixes on every answer",
+      "Full session report: top 3 weaknesses and your next exercise",
+      "Full delivery analysis: eye contact, head movement and filler words"
+    ]
+  },
+  "pro": {
+    "name": "Pro",
+    "price": "$49/mo",
+    "tagline": "For intensive preparation.",
+    "features": [
+      "Everything in Premium",
+      "40 interviews a month, up to 10 questions each",
+      "60 speech sessions a month, 6 attempts each",
+      "All 36 topics per speech type",
+      "60 job matches · 25 resume analyses · 20 AI-built resumes",
+      "40 personalized learning plans a month",
+      "Our longest interviews, with the most room for retries"
+    ]
+  }
+}

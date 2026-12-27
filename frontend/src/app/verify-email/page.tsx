@@ -2,6 +2,7 @@
 
 import { Suspense, useEffect, useState } from "react";
 import { useSearchParams } from "next/navigation";
+import { AuthLogo } from "@/components/auth-logo";
 import { API_URL } from "@/lib/api-client";
 
 
@@ -36,6 +37,7 @@ function VerifyEmailInner() {
 export default function VerifyEmailPage() {
   return (
     <main className="mx-auto flex min-h-screen max-w-sm flex-col justify-center px-6 text-center dark:bg-slate-950">
+      <AuthLogo />
       <h1 className="mb-4 text-2xl font-semibold text-slate-900 dark:text-slate-50">Email verification</h1>
       <Suspense fallback={null}>
         <VerifyEmailInner />

@@ -22,7 +22,7 @@ export function Spinner({ size = 16, className = "" }: { size?: number; classNam
 
 /**
  * Larger gradient spinner for full-panel loading states. Uses an SVG
- * gradient stroke rather than a flat colour so page-level waits feel
+ * gradient stroke rather than a flat color so page-level waits feel
  * less flat, while still honouring prefers-reduced-motion.
  */
 export function GradientSpinner({ size = 40 }: { size?: number }) {

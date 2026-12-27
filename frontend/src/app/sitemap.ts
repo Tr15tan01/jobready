@@ -1,9 +1,9 @@
 import type { MetadataRoute } from "next";
 import { GUIDES, GUIDES_UPDATED } from "@/lib/tips-content";
-import { SITE_URL } from "@/lib/site";
+import { CONTACT_EMAIL, SITE_URL } from "@/lib/site";
 
 export default function sitemap(): MetadataRoute.Sitemap {
-  const pages = ["", "/tips", "/about", "/help/video-privacy", "/help/permissions", "/privacy", "/terms", "/cookies"];
+  const pages = ["", "/tips", "/about", "/help/video-privacy", "/help/permissions", "/privacy", "/terms", "/cookies", ...(CONTACT_EMAIL ? ["/contact"] : [])];
   return [
     ...pages.map((p) => ({
       url: `${SITE_URL}${p}`,

@@ -60,10 +60,10 @@ export const GUIDES: Guide[] = [
           { label: "Attention", text: "Open with a question, story or surprising fact that makes the topic matter now." },
           { label: "Need", text: "Show the problem concretely — who it affects and what it costs." },
           { label: "Satisfaction", text: "Present your solution and explain how it solves the need." },
-          { label: "Visualisation", text: "Paint the future: what life looks like with (and without) your solution." },
+          { label: "Visualization", text: "Paint the future: what life looks like with (and without) your solution." },
           { label: "Action", text: "Ask for one specific next step the audience can take today." },
         ],
-        example: "“Last month our team spent 11 hours in status meetings (attention/need). A 10-minute written update each Friday would cover the same ground (satisfaction). Picture getting those hours back for real work (visualisation). Let's trial it for four weeks, starting this Friday (action).”",
+        example: "“Last month our team spent 11 hours in status meetings (attention/need). A 10-minute written update each Friday would cover the same ground (satisfaction). Picture getting those hours back for real work (visualization). Let's trial it for four weeks, starting this Friday (action).”",
       },
       {
         name: "Problem – Cause – Solution",
@@ -129,7 +129,7 @@ export const GUIDES: Guide[] = [
       { mistake: "A vague ending", fix: "Finish with one concrete action and a deadline." },
     ],
     drills: [
-      { name: "The one-sentence case", how: "Before practising, write your whole argument in one sentence of under 25 words. If you can't, your speech isn't focused yet." },
+      { name: "The one-sentence case", how: "Before practicing, write your whole argument in one sentence of under 25 words. If you can't, your speech isn't focused yet." },
       { name: "Steelman first", how: "Argue the opposite side for 60 seconds, as convincingly as you can. Then give your real speech and address those points." },
       { name: "Swap the adjectives for evidence", how: "Record yourself, then replace every “really important” or “huge” with a fact, example or number." },
     ],
@@ -138,7 +138,7 @@ export const GUIDES: Guide[] = [
       { finding: "People process persuasive messages either carefully (weighing arguments) or superficially (relying on cues like confidence or credentials). Attitude change produced by careful processing lasts longer.", source: "Petty, R. E. & Cacioppo, J. T. (1986). The Elaboration Likelihood Model of persuasion. Advances in Experimental Social Psychology." },
       { finding: "Stories that absorb listeners (“narrative transportation”) shifted their beliefs toward the story's message, and highly transported readers were less likely to pick holes in it.", source: "Green, M. C. & Brock, T. C. (2000). The role of transportation in the persuasiveness of public narratives. Journal of Personality and Social Psychology." },
       { finding: "Eye contact made listeners who already disagreed with a speaker less persuaded, not more — gaze can feel like pressure to a sceptical audience.", source: "Chen, F. S., Minson, J. A., Schöne, M., & Heinrichs, M. (2013). In the eye of the beholder: Eye contact increases resistance to persuasion. Psychological Science." },
-      { finding: "Warning people about an argument and giving them a weakened version of it in advance (“inoculation”) makes them more resistant to it later — useful to know when you face a practised opponent.", source: "McGuire, W. J. (1961) and later work on inoculation theory." },
+      { finding: "Warning people about an argument and giving them a weakened version of it in advance (“inoculation”) makes them more resistant to it later — useful to know when you face a practiced opponent.", source: "McGuire, W. J. (1961) and later work on inoculation theory." },
     ],
     faq: [
       { q: "How long should a persuasive speech be?", a: "For practice, two to five minutes is ideal. That's long enough for a full Monroe sequence, short enough to force you to cut weak points." },
@@ -159,7 +159,7 @@ export const GUIDES: Guide[] = [
     readingMinutes: 8,
     accent: { tile: "bg-amber-500", soft: "bg-amber-50 dark:bg-amber-950/30", text: "text-amber-700 dark:text-amber-300" },
     intro: [
-      "Impromptu speaking — answering with little or no preparation — is the kind of speaking we do most: in meetings, interviews, and when someone says “what do you think?”. It feels like a talent, but it's mostly a set of habits you can practise.",
+      "Impromptu speaking — answering with little or no preparation — is the kind of speaking we do most: in meetings, interviews, and when someone says “what do you think?”. It feels like a talent, but it's mostly a set of habits you can practice.",
       "The secret of speakers who sound effortlessly prepared is that they carry a few ready-made structures in their heads. The topic changes; the shape of the answer doesn't.",
     ],
     takeaways: [
@@ -178,7 +178,7 @@ export const GUIDES: Guide[] = [
           { label: "Example", text: "Make it concrete with a story, case or fact." },
           { label: "Point", text: "Restate your answer — often with a small twist or call to action." },
         ],
-        example: "Q: “Is it better to be a specialist or a generalist?” — “Early in a career, I think a generalist has the edge (point), because you don't yet know which skills the market will reward (reason). My first job mixed support, sales and a little coding, and that mix is exactly how I discovered I loved product work (example). So: go broad first, then specialise once you know what you love (point).”",
+        example: "Q: “Is it better to be a specialist or a generalist?” — “Early in a career, I think a generalist has the edge (point), because you don't yet know which skills the market will reward (reason). My first job mixed support, sales and a little coding, and that mix is exactly how I discovered I loved product work (example). So: go broad first, then specialize once you know what you love (point).”",
       },
       {
         name: "Past – Present – Future",
@@ -247,7 +247,7 @@ export const GUIDES: Guide[] = [
     ],
     mistakes: [
       { mistake: "Starting to talk before you have a point", fix: "Pause for two seconds and decide your first sentence." },
-      { mistake: "Apologising (“I'm not prepared for this…”)", fix: "Skip it. Nobody expects a prepared speech; just answer." },
+      { mistake: "Apologizing (“I'm not prepared for this…”)", fix: "Skip it. Nobody expects a prepared speech; just answer." },
       { mistake: "Rambling through several ideas", fix: "Pick one point and develop it with one example." },
       { mistake: "Trailing off at the end", fix: "Restate your point, then stop." },
     ],
@@ -258,7 +258,7 @@ export const GUIDES: Guide[] = [
     ],
     research: [
       { finding: "Listeners use “uh” and “um” as signals about upcoming speech, and “uh” in particular can help word recognition — fillers aren't inherently bad; frequency is the issue.", source: "Fox Tree, J. E. (2001). Listeners' uses of um and uh in speech comprehension. Memory & Cognition." },
-      { finding: "Working memory holds roughly four chunks of information at a time, which is why a few well-organised points are easier to follow than a long list.", source: "Cowan, N. (2001). The magical number 4 in short-term memory. Behavioral and Brain Sciences." },
+      { finding: "Working memory holds roughly four chunks of information at a time, which is why a few well-organized points are easier to follow than a long list.", source: "Cowan, N. (2001). The magical number 4 in short-term memory. Behavioral and Brain Sciences." },
       { finding: "Telling yourself “I am excited” before a stressful speaking task, rather than trying to calm down, improved performance and made speakers feel more excited.", source: "Brooks, A. W. (2014). Get excited: Reappraising pre-performance anxiety as excitement. Journal of Experimental Psychology: General." },
       { finding: "People remember the first and last items of a sequence best (the serial-position effect) — which is why your opening line and final sentence carry so much weight.", source: "Murdock, B. B. (1962). The serial position effect of free recall. Journal of Experimental Psychology." },
     ],
@@ -293,7 +293,7 @@ export const GUIDES: Guide[] = [
     frameworks: [
       {
         name: "The Story Spine",
-        summary: "An improv structure created by Kenn Adams and popularised by Pixar's story artists. It turns any memory into a story with a clear arc.",
+        summary: "An improv structure created by Kenn Adams and popularized by Pixar's story artists. It turns any memory into a story with a clear arc.",
         steps: [
           { label: "Once upon a time…", text: "Set the scene and the character (often you)." },
           { label: "Every day…", text: "The normal situation." },
@@ -403,7 +403,7 @@ export const GUIDES: Guide[] = [
         steps: [
           { label: "Tell them what you'll tell them", text: "Your key message and a roadmap of your 2–4 points." },
           { label: "Tell them", text: "Each point with its evidence or example, clearly signposted." },
-          { label: "Tell them what you told them", text: "Summarise the message and the action you want." },
+          { label: "Tell them what you told them", text: "Summarize the message and the action you want." },
         ],
       },
       {
@@ -475,13 +475,13 @@ export const GUIDES: Guide[] = [
     ],
     research: [
       { finding: "People learn better from presentations without extraneous words, pictures and sounds (coherence principle), and from graphics with narration rather than graphics with narration and identical on-screen text (redundancy principle).", source: "Mayer, R. E. (2009). Multimedia Learning (2nd ed.). Cambridge University Press." },
-      { finding: "Highlighting the organisation of material (signalling) improves comprehension and transfer.", source: "Mayer, R. E. (2009), signalling principle; see also Mautone & Mayer (2001), Journal of Educational Psychology." },
+      { finding: "Highlighting the organization of material (signalling) improves comprehension and transfer.", source: "Mayer, R. E. (2009), signalling principle; see also Mautone & Mayer (2001), Journal of Educational Psychology." },
       { finding: "Working memory is limited, and instruction that overloads it hinders learning — the basis of cognitive load theory.", source: "Sweller, J. (1988). Cognitive load during problem solving. Cognitive Science." },
       { finding: "Myth check: the popular claim that communication is “7% words, 38% tone, 55% body language” comes from narrow experiments about expressing feelings with single words; the researcher himself says it doesn't apply to ordinary communication.", source: "Mehrabian, A. (1971). Silent Messages, and the author's later clarifications." },
     ],
     faq: [
       { q: "How many slides should a 10-minute presentation have?", a: "There's no fixed rule, but 8–12 simple slides is common. Fewer, clearer slides beat many crowded ones." },
-      { q: "How do I stop reading from my notes?", a: "Put only keywords on cards, rehearse out loud several times, and memorise just your first and last sentences." },
+      { q: "How do I stop reading from my notes?", a: "Put only keywords on cards, rehearse out loud several times, and memorize just your first and last sentences." },
       { q: "How can I be less nervous before presenting?", a: "Rehearse aloud, arrive early, and try reframing nerves as excitement — telling yourself “I'm excited” has been shown to help performance." },
     ],
   },
@@ -522,7 +522,7 @@ export const GUIDES: Guide[] = [
         name: "Four-step refutation",
         summary: "A clear way to respond to an opponent's point.",
         steps: [
-          { label: "They say…", text: "Summarise their argument fairly." },
+          { label: "They say…", text: "Summarize their argument fairly." },
           { label: "But…", text: "State your counter-claim." },
           { label: "Because…", text: "Give your reason or evidence." },
           { label: "Therefore…", text: "Explain why this means your side wins the point." },
@@ -631,7 +631,7 @@ export const GUIDES: Guide[] = [
         id: "first-impression",
         heading: "First impressions form fast",
         body: [
-          "Research on “thin slices” shows people form surprisingly consistent impressions from very brief exposure to someone's behaviour. You can't control everything in those seconds, but you can control a confident first sentence, a warm tone and eye contact.",
+          "Research on “thin slices” shows people form surprisingly consistent impressions from very brief exposure to someone's behavior. You can't control everything in those seconds, but you can control a confident first sentence, a warm tone and eye contact.",
           "Beware the popular claim that people now have an “eight-second attention span, shorter than a goldfish” — it isn't backed by solid research. Attention depends on relevance: make your first line about something your listener cares about.",
         ],
       },
@@ -651,9 +651,9 @@ export const GUIDES: Guide[] = [
       },
       {
         id: "deliver",
-        heading: "Sound natural, not memorised",
+        heading: "Sound natural, not memorized",
         body: [
-          "Know your pitch well enough to say it in different ways. Memorise the structure and the key phrases, not every word. Practise out loud until it feels like a conversation — then stop and listen to the other person.",
+          "Know your pitch well enough to say it in different ways. Memorize the structure and the key phrases, not every word. Practice out loud until it feels like a conversation — then stop and listen to the other person.",
         ],
       },
     ],
@@ -675,7 +675,7 @@ export const GUIDES: Guide[] = [
     ],
     faq: [
       { q: "How long should an elevator pitch be?", a: "30 to 60 seconds, or roughly 100–150 words." },
-      { q: "Should I memorise my elevator pitch?", a: "Memorise the structure and your first and last lines. Keep the middle flexible so it sounds natural." },
+      { q: "Should I memorize my elevator pitch?", a: "Memorize the structure and your first and last lines. Keep the middle flexible so it sounds natural." },
       { q: "Is “tell me about yourself” an elevator pitch?", a: "Essentially yes. Use Present–Past–Future and connect it to the role you're interviewing for." },
     ],
   },
@@ -693,7 +693,7 @@ export const GUIDES: Guide[] = [
     accent: { tile: "bg-violet-600", soft: "bg-violet-50 dark:bg-violet-950/30", text: "text-violet-700 dark:text-violet-300" },
     intro: [
       "A job interview is a structured conversation with one aim: helping the interviewer judge whether you can do the job and would do it well there. Your task is to make that judgement easy with clear, specific, honest evidence.",
-      "Most interviewers now use structured, behavioural questions — “Tell me about a time when…” — because past behaviour is one of the better predictors of future performance. That's good news: it means preparation works.",
+      "Most interviewers now use structured, behavioral questions — “Tell me about a time when…” — because past behavior is one of the better predictors of future performance. That's good news: it means preparation works.",
     ],
     takeaways: [
       "Use STAR for any “tell me about a time” question, and spend most of your time on the Action.",
@@ -704,7 +704,7 @@ export const GUIDES: Guide[] = [
     frameworks: [
       {
         name: "The STAR method",
-        summary: "The standard structure for behavioural interview answers.",
+        summary: "The standard structure for behavioral interview answers.",
         steps: [
           { label: "Situation", text: "Brief context: where, when, what was going on (1–2 sentences)." },
           { label: "Task", text: "Your responsibility or the goal." },
@@ -745,7 +745,7 @@ export const GUIDES: Guide[] = [
         body: [
           "“Tell me about yourself”: use Present–Past–Future in about 60–90 seconds, ending with why this role fits.",
           "“What's your greatest weakness?”: pick a real, non-critical weakness and show what you're actively doing about it.",
-          "“Why do you want to work here?”: be specific about the organisation — its work, values or customers — and connect it to your experience.",
+          "“Why do you want to work here?”: be specific about the organization — its work, values or customers — and connect it to your experience.",
           "“Where do you see yourself in five years?”: show ambition that fits the path this role offers.",
           "“Do you have any questions for us?”: always yes. Ask about the team, what success looks like in the first six months, or the biggest challenge in the role.",
         ],
@@ -761,7 +761,7 @@ export const GUIDES: Guide[] = [
         id: "delivery",
         heading: "Delivery and body language",
         body: [
-          "Pausing briefly before answering looks thoughtful. Keep a steady, natural eye line — looking away occasionally while thinking is normal, but frequent gaze aversion is often read less favourably. In video interviews, look at the camera when making key points and make sure your face is well lit and centred.",
+          "Pausing briefly before answering looks thoughtful. Keep a steady, natural eye line — looking away occasionally while thinking is normal, but frequent gaze aversion is often read less favorably. In video interviews, look at the camera when making key points and make sure your face is well lit and centred.",
         ],
       },
       {
@@ -779,18 +779,18 @@ export const GUIDES: Guide[] = [
       { mistake: "Generic answers", fix: "Use real names of tools, numbers, and specific moments." },
     ],
     drills: [
-      { name: "STAR in 90 seconds", how: "Answer one behavioural question out loud with a timer. Aim for 15 seconds of Situation/Task, 60 of Action, 15 of Result." },
-      { name: "Role-matched practice", how: "Add a real job description to JobReady and practise interview questions generated from its requirements." },
+      { name: "STAR in 90 seconds", how: "Answer one behavioral question out loud with a timer. Aim for 15 seconds of Situation/Task, 60 of Action, 15 of Result." },
+      { name: "Role-matched practice", how: "Add a real job description to JobReady and practice interview questions generated from its requirements." },
       { name: "The follow-up drill", how: "After each answer, ask yourself “why?” and “how exactly?” — then answer those too. That's what good interviewers do." },
     ],
     research: [
       { finding: "Structured interviews — with consistent, job-related questions — predict job performance considerably better than unstructured ones.", source: "Schmidt, F. L. & Hunter, J. E. (1998). The validity and utility of selection methods in personnel psychology. Psychological Bulletin." },
-      { finding: "Reviews of structured-interview research recommend behavioural and situational questions, which is why STAR-style preparation pays off.", source: "Levashina, J., Hartwell, C. J., Morgeson, F. P., & Campion, M. A. (2014). The structured employment interview. Personnel Psychology." },
-      { finding: "In interview-style studies, speakers who averted their gaze were generally rated less favourably than those who kept a normal level of eye contact.", source: "Burgoon, J. K., Coker, D. A., & Coker, R. A. (1986). Communicative effects of gaze behavior. Human Communication Research." },
+      { finding: "Reviews of structured-interview research recommend behavioral and situational questions, which is why STAR-style preparation pays off.", source: "Levashina, J., Hartwell, C. J., Morgeson, F. P., & Campion, M. A. (2014). The structured employment interview. Personnel Psychology." },
+      { finding: "In interview-style studies, speakers who averted their gaze were generally rated less favorably than those who kept a normal level of eye contact.", source: "Burgoon, J. K., Coker, D. A., & Coker, R. A. (1986). Communicative effects of gaze behavior. Human Communication Research." },
       { finding: "Reframing pre-interview nerves as excitement (“I'm excited”) improved performance in stressful speaking tasks.", source: "Brooks, A. W. (2014). Journal of Experimental Psychology: General." },
     ],
     faq: [
-      { q: "How many STAR stories should I prepare?", a: "Six to eight flexible stories usually cover most behavioural questions for a role." },
+      { q: "How many STAR stories should I prepare?", a: "Six to eight flexible stories usually cover most behavioral questions for a role." },
       { q: "How long should an interview answer be?", a: "Usually 60 seconds to two minutes. Lead with your answer, then give your evidence." },
       { q: "What if I don't have work experience for a question?", a: "Use examples from study, volunteering or personal projects, and be clear about the context. Transferable examples count." },
     ],
@@ -812,7 +812,7 @@ export const UNIVERSAL_PRINCIPLES: { title: string; body: string }[] = [
   { title: "Be concrete", body: "Specific examples, names and numbers are easier to picture and remember than abstractions." },
   { title: "Open and close deliberately", body: "People remember beginnings and endings best. Plan your first and last sentences word for word." },
   { title: "Reframe nerves as excitement", body: "Nervousness and excitement feel similar in the body. Telling yourself “I'm excited” can improve performance." },
-  { title: "Practise out loud, often", body: "Short, frequent spoken practice beats silent reading or one long rehearsal. Record yourself and listen back." },
+  { title: "Practice out loud, often", body: "Short, frequent spoken practice beats silent reading or one long rehearsal. Record yourself and listen back." },
 ];
 
 export const HUB_RESEARCH: Research[] = [

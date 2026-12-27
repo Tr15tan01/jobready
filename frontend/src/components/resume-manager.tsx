@@ -4,6 +4,7 @@ import { useAuth } from "@/lib/auth-context";
 import { useCallback, useEffect, useState } from "react";
 import { getDictionary, Locale } from "@/lib/i18n/config";
 import { Upload, Sparkles } from "lucide-react";
+import { Allowance } from "@/components/allowance";
 import { ResumeWizard } from "@/components/resume-wizard";
 import { ResumeView } from "@/components/resume-view";
 import { Eye } from "lucide-react";
@@ -170,7 +171,7 @@ export function ResumeManager({ locale }: { locale: Locale }) {
             Answer a few questions and we&apos;ll write a clean, professional resume from what you tell us.
           </span>
           <span className="mt-1 rounded-full bg-white/70 px-2 py-0.5 text-xs font-medium text-indigo-700 dark:bg-slate-900/60 dark:text-indigo-300">
-            2 free per month
+            <Allowance feature="resume_generation" noun="AI-built resumes" />
           </span>
         </button>
 
@@ -239,19 +240,19 @@ export function ResumeManager({ locale }: { locale: Locale }) {
               {primaryVersion && (
                 <div className="space-y-3 text-sm">
                   <div>
-                    <p className="font-medium text-slate-700">{t.summary}</p>
-                    <p className="text-slate-600">
+                    <p className="font-medium text-slate-700 dark:text-slate-200">{t.summary}</p>
+                    <p className="text-slate-600 dark:text-slate-300">
                       {primaryVersion.content.summary || t.informationNotProvided}
                     </p>
                     <button
                       onClick={() => handleImprove(resume.id, primaryVersion)}
-                      className="mt-1 text-xs font-medium text-slate-900 underline"
+                      className="mt-1 text-xs font-medium text-slate-900 underline dark:text-slate-100"
                     >
                       {t.improveWithAI}
                     </button>
                     {suggestion?.versionId === primaryVersion.id && (
                       <div className="mt-2 rounded-lg border border-slate-200 bg-slate-50 p-3 dark:border-slate-700 dark:bg-slate-800">
-                        <p className="text-slate-700">{suggestion.text}</p>
+                        <p className="text-slate-700 dark:text-slate-200">{suggestion.text}</p>
                         <div className="mt-2 flex gap-2">
                           <button
                             onClick={() => acceptSuggestion(primaryVersion)}
@@ -271,8 +272,8 @@ export function ResumeManager({ locale }: { locale: Locale }) {
                   </div>
 
                   <div>
-                    <p className="font-medium text-slate-700">{t.skills}</p>
-                    <p className="text-slate-600">
+                    <p className="font-medium text-slate-700 dark:text-slate-200">{t.skills}</p>
+                    <p className="text-slate-600 dark:text-slate-300">
                       {primaryVersion.content.skills?.length
                         ? primaryVersion.content.skills.map((s) => s.name).join(", ")
                         : t.informationNotProvided}

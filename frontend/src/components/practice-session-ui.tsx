@@ -68,7 +68,7 @@ export function SessionHeader({
               onClick={() => setConfirming(false)}
               className="inline-flex min-h-10 items-center rounded-lg border border-rose-200 px-4 text-sm font-medium text-rose-800 hover:bg-white dark:border-rose-900 dark:text-rose-200 dark:hover:bg-rose-950/50"
             >
-              Keep practising
+              Keep practicing
             </button>
           </div>
         </div>

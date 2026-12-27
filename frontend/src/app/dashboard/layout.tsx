@@ -1,5 +1,8 @@
 import { DashboardNav } from "@/components/dashboard-nav";
 import { RequireAuth } from "@/components/require-auth";
+import { SITE_NAME } from "@/lib/site";
+
+export const metadata = { title: { default: "Dashboard", template: `%s | ${SITE_NAME}` } };
 
 // Rendered per request so responses carry "no-store": the browser must not
 // serve a cached signed-in page from its history after logout.

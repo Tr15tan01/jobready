@@ -187,7 +187,7 @@ export default function AdminPage() {
       <main className="animate-fade-in mx-auto max-w-7xl px-4 py-8 sm:px-6">
         <h1 className="text-2xl font-semibold text-slate-900 dark:text-white">Admin</h1>
         <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
-          Users, behaviour and AI spend. Resume contents and interview transcripts are never shown here.
+          Users, behavior and AI spend. Resume contents and interview transcripts are never shown here.
         </p>
 
         {!stats ? (
@@ -196,7 +196,7 @@ export default function AdminPage() {
           <>
             <div className="mt-6 grid grid-cols-2 gap-3 lg:grid-cols-4">
               <StatCard icon={Users} label="Total users" value={stats.total_users} sub={`+${stats.new_users_7d} this week`} tone="bg-indigo-600" />
-              <StatCard icon={UserCheck} label="Active this week" value={stats.active_users_7d} sub="practised in last 7 days" tone="bg-emerald-600" />
+              <StatCard icon={UserCheck} label="Active this week" value={stats.active_users_7d} sub="practiced in last 7 days" tone="bg-emerald-600" />
               <StatCard icon={UserX} label="Suspended" value={stats.disabled_users} tone="bg-rose-600" />
               <StatCard icon={DollarSign} label="AI spend" value={usd(stats.estimated_ai_spend_usd)} sub={`${usd(stats.cost_per_user_usd)} per user`} tone="bg-amber-500" />
               <StatCard icon={MessageSquare} label="Interviews" value={stats.total_interview_sessions} tone="bg-violet-600" />

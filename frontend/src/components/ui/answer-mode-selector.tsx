@@ -31,7 +31,7 @@ const MODES: {
   {
     value: "video",
     label: "Video",
-    hint: "Speak on camera. Video is analysed on your device and never uploaded — only summary numbers are saved.",
+    hint: "Speak on camera. Video is analyzed on your device and never uploaded — only summary numbers are saved.",
     icon: <Video size={18} />,
     active: "border-violet-600 bg-violet-600 text-white",
     idle: "border-slate-200 text-slate-700 hover:border-violet-400 dark:border-slate-700 dark:text-slate-300",

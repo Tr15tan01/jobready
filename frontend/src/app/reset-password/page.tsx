@@ -2,6 +2,7 @@
 
 import { Suspense, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
+import { AuthLogo } from "@/components/auth-logo";
 import { API_URL } from "@/lib/api-client";
 import { LoadingButton } from "@/components/ui/spinner";
 
@@ -65,6 +66,7 @@ function ResetPasswordInner() {
 export default function ResetPasswordPage() {
   return (
     <main className="mx-auto flex min-h-screen max-w-sm flex-col justify-center px-6 dark:bg-slate-950">
+      <AuthLogo />
       <h1 className="mb-6 text-2xl font-semibold text-slate-900 dark:text-slate-50">Set a new password</h1>
       <Suspense fallback={null}>
         <ResetPasswordInner />
