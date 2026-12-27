@@ -1,7 +1,18 @@
 "use client";
 
 import Link from "next/link";
-import { Lock } from "lucide-react";
+import { CircleCheck, CircleHelp, Lock, TriangleAlert } from "lucide-react";
+
+/** Whether an answer to a control question backed up an earlier claim. */
+export type ClaimCheck = {
+  verdict: "holds_up" | "needs_detail" | "mismatch";
+  claim: string;
+  /** Empty on Free. */
+  explanation: string;
+  prepare: string;
+  first_quote: string;
+  second_quote: string;
+};
 
 /** Feedback on one answer, as the backend returns it for the user's plan. */
 export type Evaluation = {
@@ -13,11 +24,13 @@ export type Evaluation = {
   practice_focus: string | null;
   language_notes: string[];
   criteria_breakdown: Record<string, number> | null;
+  claim_check: ClaimCheck | null;
   /** Feedback that exists for this answer but isn't in the user's plan. */
   locked: string[];
 };
 
 const LOCKED_LABEL: Record<string, string> = {
+  claim_check: "Why your claim did or didn't hold up, and how to prepare for it",
   suggested_answer: "A stronger version, built only from what you said",
   criteria_breakdown: "Score breakdown: where the points were lost",
   language_notes: "Grammar and wording fixes",
@@ -73,11 +86,47 @@ function WithBlanks({ text }: { text: string }) {
   );
 }
 
+// Worded as how it sounds, never as what is true: we can't know that.
+const VERDICT = {
+  holds_up: { label: "Holds up", icon: CircleCheck, cls: "border-emerald-200 bg-emerald-50 text-emerald-950 dark:border-emerald-900 dark:bg-emerald-950/30 dark:text-emerald-100" },
+  needs_detail: { label: "Needs detail", icon: CircleHelp, cls: "border-amber-200 bg-amber-50 text-amber-950 dark:border-amber-900 dark:bg-amber-950/30 dark:text-amber-100" },
+  mismatch: { label: "Doesn't match", icon: TriangleAlert, cls: "border-rose-200 bg-rose-50 text-rose-950 dark:border-rose-900 dark:bg-rose-950/30 dark:text-rose-100" },
+} as const;
+
+export function ClaimResult({ check, context }: { check: ClaimCheck; context?: string }) {
+  const { label, icon: Icon, cls } = VERDICT[check.verdict] ?? VERDICT.needs_detail;
+  return (
+    <div className={`rounded-lg border p-3 text-sm ${cls}`}>
+      <p className="flex items-start gap-2 font-medium">
+        <Icon size={16} className="mt-0.5 shrink-0" aria-hidden="true" />
+        <span>{label}: {check.claim}{context && <span className="font-normal opacity-80"> · {context}</span>}</span>
+      </p>
+      {check.first_quote && check.second_quote && (
+        <dl className="mt-2 space-y-1 pl-6">
+          <div><dt className="inline font-medium">First you said: </dt><dd className="inline">“{check.first_quote}”</dd></div>
+          <div><dt className="inline font-medium">Then you said: </dt><dd className="inline">“{check.second_quote}”</dd></div>
+        </dl>
+      )}
+      {check.explanation && <p className="mt-1 pl-6">{check.explanation}</p>}
+      {check.prepare && <p className="mt-1 pl-6"><span className="font-medium">Prepare:</span> {check.prepare}</p>}
+    </div>
+  );
+}
+
 export function EvaluationFeedback({ evaluation: e }: { evaluation: Evaluation }) {
   const breakdown = Object.entries(e.criteria_breakdown ?? {});
   const hasBlanks = /\[[^\]]+\]/.test(e.suggested_answer ?? "");
   return (
     <div className="space-y-3">
+      {e.claim_check && (
+        <div>
+          <p className="text-sm font-medium text-slate-900 dark:text-white">Would an interviewer believe this?</p>
+          <p className="mb-1.5 text-xs text-slate-500 dark:text-slate-400">
+            This was a control question. It tested something you said earlier, and doesn&apos;t change your score.
+          </p>
+          <ClaimResult check={e.claim_check} />
+        </div>
+      )}
       <List title="Strong" tone="text-emerald-700 dark:text-emerald-400" items={e.strengths} />
       <List title="Improve" tone="text-amber-700 dark:text-amber-400" items={e.improvements} />
       <List title="Missing" tone="text-slate-700 dark:text-slate-300" items={e.missing_points} />

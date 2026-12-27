@@ -14,6 +14,7 @@ const MEASURED = {
     { color: "bg-indigo-500", label: "Score out of 10", desc: "judged against criteria that fit your field" },
     { color: "bg-emerald-500", label: "Strengths and improvements", desc: "on every answer" },
     { color: "bg-violet-500", label: "Stronger answer", desc: "built only from your own points; first question of a session on Free" },
+    { color: "bg-rose-500", label: "Control questions", desc: "test whether your claims hold up, like a real interviewer would" },
     { color: "bg-amber-500", label: "Session report", desc: "what held your score back, and every answer to reread" },
   ],
   speech: [

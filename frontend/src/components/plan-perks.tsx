@@ -55,7 +55,7 @@ export function PlanPerks({ kind }: { kind: "interview" | "speech" }) {
     plan === "free"
       ? kind === "speech"
         ? ["Eye contact and head movement on video answers", "Filler-word count on spoken answers", "Your next exercise after every session"]
-        : ["A stronger version of every answer, not only the first", "Score breakdown and wording fixes on every answer", "Full report: top 3 weaknesses and your next exercise"]
+        : ["A stronger version of every answer, not only the first", "Control questions explained: what didn't hold up, and how to prepare", "Score breakdown and wording fixes on every answer", "Full report: top 3 weaknesses and your next exercise"]
       : [];
 
   return (

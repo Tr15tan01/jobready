@@ -1,10 +1,10 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Dumbbell, ThumbsUp, TriangleAlert } from "lucide-react";
+import { Dumbbell, MessageCircleQuestion, ThumbsUp, TriangleAlert } from "lucide-react";
 import { useAuth } from "@/lib/auth-context";
 import { API_URL } from "@/lib/api-client";
-import { EvaluationFeedback, LockedNote, ScoreBars, type Evaluation } from "@/components/evaluation-feedback";
+import { ClaimResult, EvaluationFeedback, LockedNote, ScoreBars, type ClaimCheck, type Evaluation } from "@/components/evaluation-feedback";
 import { LoadingPanel } from "@/components/ui/spinner";
 
 type Weakness = { title: string; detail: string; score: number | null };
@@ -16,9 +16,10 @@ type Attempt = {
 export type Report = {
   id: string; session_type: "interview" | "speech_practice"; label: string; created_at: string; status: string;
   overall_score: number | null; answered: number;
-  questions: { number: number; prompt: string; category: string | null; best_score: number | null; attempts: Attempt[] }[];
+  questions: { number: number; prompt: string; category: string | null; best_score: number | null; checks_number: number | null; attempts: Attempt[] }[];
   strengths: string[]; weaknesses: Weakness[]; locked_weaknesses: number;
   next_exercise: string | null; criteria: Weakness[]; locked: string[];
+  claims: (ClaimCheck & { number: number; checks_number: number | null })[];
 };
 
 const card = "rounded-2xl border border-slate-200 bg-white p-4 sm:p-5 dark:border-slate-800 dark:bg-slate-900";
@@ -56,6 +57,7 @@ export function SessionReport({ sessionId, onLoaded }: { sessionId: string; onLo
 
   const locked = [
     ...(report.locked_weaknesses > 0 ? [`${report.locked_weaknesses} more thing${report.locked_weaknesses > 1 ? "s" : ""} that held your score back`] : []),
+    ...(report.locked.includes("claims") ? ["Which of your claims held up, why, and how to prepare for them"] : []),
     ...(report.locked.includes("next_exercise") ? ["Your next exercise"] : []),
     ...(report.locked.includes("criteria") ? ["Average score for each skill"] : []),
   ];
@@ -101,6 +103,20 @@ export function SessionReport({ sessionId, onLoaded }: { sessionId: string; onLo
         )}
       </div>
 
+      {report.claims.length > 0 && (
+        <section className={card}>
+          <h2 className={heading}><MessageCircleQuestion size={16} className="text-violet-600 dark:text-violet-400" aria-hidden="true" /> Would an interviewer believe you?</h2>
+          <p className="mb-3 mt-1 text-xs text-slate-500 dark:text-slate-400">
+            Control questions tested these claims. This is how your answers sound, not a judgment of what&apos;s true.
+          </p>
+          <div className="space-y-2">
+            {report.claims.map((c) => (
+              <ClaimResult key={c.number} check={c} context={c.checks_number ? `question ${c.checks_number}, tested in question ${c.number}` : `question ${c.number}`} />
+            ))}
+          </div>
+        </section>
+      )}
+
       {locked.length > 0 && <LockedNote title="Also in this report on Premium" items={locked} />}
 
       <section className={card}>
@@ -109,7 +125,10 @@ export function SessionReport({ sessionId, onLoaded }: { sessionId: string; onLo
           {report.questions.map((q) => (
             <details key={q.number} className="group py-3" open={report.questions.length === 1}>
               <summary className="flex cursor-pointer list-none items-start justify-between gap-3 text-sm">
-                <span className="font-medium text-slate-900 dark:text-white">{q.number}. {q.prompt}</span>
+                <span className="font-medium text-slate-900 dark:text-white">
+                  {q.number}. {q.prompt}
+                  {q.checks_number && <span className="block text-xs font-normal text-slate-500 dark:text-slate-400">Control question for your answer to question {q.checks_number}</span>}
+                </span>
                 <span className="flex shrink-0 items-center gap-2">
                   <span className="font-semibold text-slate-900 dark:text-white">{q.best_score != null ? `${q.best_score}/10` : "Not scored"}</span>
                   <span aria-hidden="true" className="text-slate-400 transition-transform group-open:rotate-45 motion-reduce:transition-none">+</span>
