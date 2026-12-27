@@ -23,13 +23,12 @@ class SpeechProvider(ABC):
 
 class GeminiSpeechProvider(SpeechProvider):
     async def transcribe(self, audio_bytes: bytes, mime_type: str, locale: str) -> str:
-        from google import genai
         from google.genai import types
 
-        client = genai.Client(api_key=settings.GEMINI_API_KEY)
-        from app.services.ai.gemini_client import _thinking_config
+        from app.services.ai.gemini_client import _client, _thinking_config
 
-        response = client.models.generate_content(
+        # Async client: a synchronous call here would block every other user.
+        response = await _client().aio.models.generate_content(
             model=settings.SPEECH_MODEL,
             contents=[
                 f"Transcribe this audio verbatim, in the language it's spoken in "

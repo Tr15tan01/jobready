@@ -18,3 +18,4 @@ class SubscriptionOut(BaseModel):
     status: str
     billing_provider: str | None
     current_period_end: str | None = None
+    can_cancel: bool = False

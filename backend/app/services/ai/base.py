@@ -19,15 +19,15 @@ from fastapi import HTTPException, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import settings
-from app.prompts.answer_evaluation import build_evaluation_prompt
-from app.prompts.interview_question import build_question_prompt
+from app.prompts.answer_evaluation import CRITERIA_KEYS, build_evaluation_prompt
+from app.prompts.interview_question import build_question_prompt, is_control_turn, testable_answers
 from app.prompts.job_extraction import build_job_extraction_prompt
 from app.prompts.job_matching import build_match_evaluation_prompt
 from app.prompts.learning_plan import build_learning_plan_prompt
 from app.prompts.resume_extraction import build_extraction_prompt
 from app.prompts.resume_generation import build_generation_prompt
 from app.prompts.resume_optimization import build_improve_prompt
-from app.schemas.interview import AnswerEvaluationResult, GeneratedQuestion
+from app.schemas.interview import AnswerEvaluationResult, ClaimCheck, GeneratedQuestion
 from app.schemas.job import JobExtraction, MatchEvaluation
 from app.schemas.progress import LearningPlanGeneration
 from app.schemas.resume import StructuredResume
@@ -60,12 +60,13 @@ class AIService(ABC):
     async def generate_question(
         self, db: AsyncSession, user_id: Optional[UUID], *, mode: str, difficulty: str,
         job_title: Optional[str], job_requirements: Optional[dict], candidate_summary: Optional[str],
-        previous_qa: list[dict], custom_topic: Optional[str], locale: str,
+        previous_qa: list[dict], custom_topic: Optional[str], locale: str, seed: int = 0,
     ) -> GeneratedQuestion: ...
 
     @abstractmethod
     async def evaluate_answer(
         self, db: AsyncSession, user_id: Optional[UUID], *, mode: str, question: str, answer: str, locale: str,
+        tested: Optional[dict] = None,
     ) -> AnswerEvaluationResult: ...
 
     @abstractmethod
@@ -92,7 +93,7 @@ class GeminiAIService(AIService):
     requires a code change."""
 
     async def extract_resume(self, db: AsyncSession, user_id: Optional[UUID], raw_text: str, locale: str) -> StructuredResume:
-        cache_key = hash_input("resume_extraction", raw_text, locale)
+        cache_key = hash_input("resume_extraction", str(user_id), raw_text, locale)
         cached = await get_cached(db, cache_key)
         if cached is not None:
             return StructuredResume.model_validate(cached)
@@ -106,6 +107,7 @@ class GeminiAIService(AIService):
             db, cache_key, feature="resume_extraction",
             input_hash=cache_key, result=result.model_dump(mode="json"),
             model=settings.GEMINI_MODEL_RESUME,
+            user_id=user_id,
         )
         return result
 
@@ -131,7 +133,7 @@ class GeminiAIService(AIService):
         self, db: AsyncSession, user_id: Optional[UUID], candidate: dict, job_requirements: dict, locale: str,
     ) -> MatchEvaluation:
         cache_key = hash_input(
-            "match_evaluation", str(sorted(candidate.items())), str(sorted(job_requirements.items())), locale,
+            "match_evaluation", str(user_id), str(sorted(candidate.items())), str(sorted(job_requirements.items())), locale,
         )
         cached = await get_cached(db, cache_key)
         if cached is not None:
@@ -146,13 +148,14 @@ class GeminiAIService(AIService):
             db, cache_key, feature="job_matching",
             input_hash=cache_key, result=result.model_dump(mode="json"),
             model=settings.GEMINI_MODEL_JOB_ANALYSIS,
+            user_id=user_id,
         )
         return result
 
     async def generate_question(
         self, db: AsyncSession, user_id: Optional[UUID], *, mode: str, difficulty: str,
         job_title: Optional[str], job_requirements: Optional[dict], candidate_summary: Optional[str],
-        previous_qa: list[dict], custom_topic: Optional[str], locale: str,
+        previous_qa: list[dict], custom_topic: Optional[str], locale: str, seed: int = 0,
     ) -> GeneratedQuestion:
         # Not cached — each question depends on session-specific history,
         # so there's nothing deterministic to reuse (section 25 still
@@ -160,6 +163,7 @@ class GeminiAIService(AIService):
         prompt = build_question_prompt(
             mode=mode, difficulty=difficulty, job_title=job_title, job_requirements=job_requirements,
             candidate_summary=candidate_summary, previous_qa=previous_qa, custom_topic=custom_topic, locale=locale,
+            seed=seed,
         )
         return await generate_structured(
             db, prompt=prompt, model=settings.GEMINI_MODEL_INTERVIEW,
@@ -168,11 +172,13 @@ class GeminiAIService(AIService):
 
     async def evaluate_answer(
         self, db: AsyncSession, user_id: Optional[UUID], *, mode: str, question: str, answer: str, locale: str,
+        tested: Optional[dict] = None,
     ) -> AnswerEvaluationResult:
-        prompt = build_evaluation_prompt(mode=mode, question=question, answer=answer, locale=locale)
+        prompt = build_evaluation_prompt(mode=mode, question=question, answer=answer, locale=locale, tested=tested)
         return await generate_structured(
             db, prompt=prompt, model=settings.GEMINI_MODEL_EVALUATION,
-            schema=AnswerEvaluationResult, feature="answer_evaluation", user_id=user_id, max_output_tokens=8000, thinking="medium",
+            schema=AnswerEvaluationResult, feature="answer_evaluation", user_id=user_id, max_output_tokens=8000,
+            thinking=settings.GEMINI_EVALUATION_THINKING,
         )
 
     async def generate_learning_plan(
@@ -197,7 +203,7 @@ class GeminiAIService(AIService):
         # questionnaire (e.g. a double-click, or going back and
         # regenerating) costs nothing.
         import json as _json
-        cache_key = hash_input("resume_generation", _json.dumps(answers, sort_keys=True), locale)
+        cache_key = hash_input("resume_generation", str(user_id), _json.dumps(answers, sort_keys=True), locale)
         cached = await get_cached(db, cache_key)
         if cached is not None:
             return StructuredResume.model_validate(cached)
@@ -211,6 +217,7 @@ class GeminiAIService(AIService):
             db, cache_key, feature="resume_generation",
             input_hash=cache_key, result=result.model_dump(mode="json"),
             model=settings.GEMINI_MODEL_RESUME,
+            user_id=user_id,
         )
         return result
 
@@ -221,7 +228,7 @@ class GeminiAIService(AIService):
         # Deterministic on (section content + job requirements) — re-running
         # with unchanged inputs is served from cache (section 25).
         cache_key = hash_input(
-            "resume_suggestion", section, str(sorted(section_content.items())),
+            "resume_suggestion", str(user_id), section, str(sorted(section_content.items())),
             str(job_requirements or {}), locale,
         )
         cached = await get_cached(db, cache_key)
@@ -237,6 +244,7 @@ class GeminiAIService(AIService):
             db, cache_key, feature="resume_suggestion",
             input_hash=cache_key, result=result.model_dump(mode="json"),
             model=settings.GEMINI_MODEL_FAST,
+            user_id=user_id,
         )
         return result
 
@@ -259,14 +267,32 @@ class MockAIService(AIService):
     async def generate_question(
         self, db: AsyncSession, user_id: Optional[UUID], *, mode: str, difficulty: str,
         job_title: Optional[str], job_requirements: Optional[dict], candidate_summary: Optional[str],
-        previous_qa: list[dict], custom_topic: Optional[str], locale: str,
+        previous_qa: list[dict], custom_topic: Optional[str], locale: str, seed: int = 0,
     ) -> GeneratedQuestion:
+        candidates = testable_answers(previous_qa) if is_control_turn(len(previous_qa)) else []
+        if candidates:
+            return GeneratedQuestion(prompt="(Mock) You mentioned a result. How did you measure it?", about_answer=candidates[0])
         return GeneratedQuestion(prompt="Tell me about a challenging situation you handled well.", category=mode)
 
     async def evaluate_answer(
         self, db: AsyncSession, user_id: Optional[UUID], *, mode: str, question: str, answer: str, locale: str,
+        tested: Optional[dict] = None,
     ) -> AnswerEvaluationResult:
-        return AnswerEvaluationResult(score=5.0)
+        # Obviously canned, but complete, so every screen can be exercised.
+        keys = CRITERIA_KEYS.get(mode, CRITERIA_KEYS["general"])
+        return AnswerEvaluationResult(
+            score=5.0,
+            strengths=["(Mock) You answered the question directly."],
+            improvements=["(Mock) Add one specific example."],
+            suggested_answer="(Mock) [your situation], then [what you did], then [the result].",
+            practice_focus="(Mock) Retell this in under a minute.",
+            criteria_breakdown={k: 4.0 + i for i, k in enumerate(keys)},
+            claim_check=ClaimCheck(
+                verdict="needs_detail", claim="(Mock) You improved the result",
+                explanation="(Mock) You repeated the result but not how you measured it.",
+                prepare="(Mock) Know the numbers before and after.",
+            ) if tested else None,
+        )
 
     async def generate_learning_plan(
         self, db: AsyncSession, user_id: Optional[UUID], *, days: int, job_title: Optional[str],
@@ -277,7 +303,7 @@ class MockAIService(AIService):
             ("Baseline mock interview", "mock_interview"),
             ("Structure answers with STAR", "practice"),
             ("Review your resume gaps", "reading"),
-            ("Behavioural practice round", "practice"),
+            ("Behavioral practice round", "practice"),
             ("Speaking pace and filler words", "practice"),
             ("Domain deep-dive questions", "practice"),
             ("Full interview simulation", "mock_interview"),

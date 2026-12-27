@@ -1,9 +1,9 @@
 import uuid
-from statistics import mean
+from datetime import datetime, timedelta, timezone
 from typing import Annotated, Optional
 
-from fastapi import APIRouter, Depends, HTTPException, Request, UploadFile, status
-from sqlalchemy import func, select
+from fastapi import APIRouter, Depends, HTTPException, Query, Request, UploadFile, status
+from sqlalchemy import delete, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
@@ -16,6 +16,7 @@ from app.models.job import Job
 from app.models.progress import CandidateProgress
 from app.models.resume import Resume
 from app.models.user import User
+from app.prompts.interview_question import is_control_turn, testable_answers
 from app.schemas.interview import (
     CompleteSessionResponse,
     EvaluateAnswerRequest,
@@ -23,14 +24,21 @@ from app.schemas.interview import (
     InterviewSessionCreate,
     InterviewSessionOut,
     QuestionOut,
+    SessionListItem,
+    SessionReportOut,
+    SessionType,
     SubmitAnswerRequest,
 )
 from app.schemas.speech import VisualMetricsIn, VisualMetricsOut, VoiceAnswerResponse
 from app.services.ai.base import get_ai_service
+from app.services.answer_checks import finalize_evaluation, is_empty_evaluation
 from app.services.auth.jwt import get_current_user
+from app.services.session_report import (
+    build_report, find_weaknesses, present_evaluation, score_session, summarize_session,
+)
 from app.services.speech.base import get_speech_provider
 from app.services.speech.metrics import compute_speech_metrics
-from app.services.usage import check_and_increment_usage, session_caps
+from app.services.usage import ensure_within_limit, plan_of, record_usage, session_caps
 
 MAX_AUDIO_BYTES = 15 * 1024 * 1024  # 15 MB
 ALLOWED_AUDIO_TYPES = {"audio/webm", "audio/wav", "audio/mpeg", "audio/mp4", "audio/ogg"}
@@ -43,14 +51,29 @@ async def _get_owned_session(db: AsyncSession, user: User, session_id: uuid.UUID
         select(InterviewSession)
         .where(InterviewSession.id == session_id, InterviewSession.user_id == user.id)
         .options(
-            selectinload(InterviewSession.questions).selectinload(InterviewQuestion.answer)
-            .selectinload(InterviewAnswer.evaluation)
+            selectinload(InterviewSession.questions).selectinload(InterviewQuestion.answers)
+            .options(selectinload(InterviewAnswer.evaluation), selectinload(InterviewAnswer.speech_metrics))
         )
+        # Several steps of a session can share one db session; always re-read,
+        # so a new answer or evaluation is never missed.
+        .execution_options(populate_existing=True)
     )
     session = result.scalar_one_or_none()
     if session is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Interview session not found")
     return session
+
+
+def _evaluation_cap(session: InterviewSession, plan: str) -> int:
+    caps = session_caps(plan)
+    return caps["max_speech_attempts"] if session.session_type == "speech_practice" else caps["max_evaluations"]
+
+
+def _require_open(session: InterviewSession) -> None:
+    if session.status != "in_progress":
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT, detail="This session is finished. Start a new one to keep practicing.",
+        )
 
 
 async def _job_context(db: AsyncSession, user: User, job_id: Optional[uuid.UUID]) -> tuple[Optional[str], Optional[dict]]:
@@ -91,25 +114,36 @@ async def create_session(
     user: Annotated[User, Depends(get_current_user)],
     db: Annotated[AsyncSession, Depends(get_db)],
 ) -> InterviewSession:
-    plan = user.subscription.plan if user.subscription else "free"
-    await check_and_increment_usage(db, user.id, plan, "interview_session")
+    # Checked here, counted when the first answer is scored (evaluate_answer).
+    await ensure_within_limit(db, user.id, plan_of(user), "interview_session")
+
+    # Not answered yet, so not counted yet: carry on with that one. It also
+    # means opening interviews over and over can't run up AI costs.
+    unfinished = await _unscored_interview(db, user, payload)
+    if unfinished:
+        unfinished.input_mode, unfinished.camera_enabled = payload.input_mode, payload.camera_enabled
+        await db.commit()
+        return unfinished
 
     job_title, job_requirements = await _job_context(db, user, payload.job_id)
     candidate_summary = await _candidate_summary(db, user)
+    session_id = uuid.uuid4()
 
-    session = InterviewSession(
-        user_id=user.id, job_id=payload.job_id, mode=payload.mode, difficulty=payload.difficulty,
-        input_mode=payload.input_mode, camera_enabled=payload.camera_enabled, status="in_progress",
-    )
-    db.add(session)
-    await db.flush()
-
+    # Ask for the question first: if the AI call fails, nothing has been
+    # created and nothing is counted against the user's allowance.
     ai = get_ai_service()
     question = await ai.generate_question(
         db, user.id, mode=payload.mode, difficulty=payload.difficulty, job_title=job_title,
         job_requirements=job_requirements, candidate_summary=candidate_summary,
-        previous_qa=[], custom_topic=payload.custom_topic, locale=user.locale,
+        previous_qa=[], custom_topic=payload.custom_topic, locale=user.locale, seed=session_id.int,
     )
+
+    session = InterviewSession(
+        id=session_id, user_id=user.id, job_id=payload.job_id if job_title else None, mode=payload.mode,
+        difficulty=payload.difficulty, custom_topic=payload.custom_topic,
+        input_mode=payload.input_mode, camera_enabled=payload.camera_enabled, status="in_progress",
+    )
+    db.add(session)
     db.add(InterviewQuestion(
         session_id=session.id, order_index=0, category=question.category,
         prompt=question.prompt or "Tell me about yourself and why you're interested in this role.",
@@ -117,6 +151,55 @@ async def create_session(
     await db.commit()
     await db.refresh(session, attribute_names=["questions"])
     return session
+
+
+async def _unscored_interview(db: AsyncSession, user: User, payload: InterviewSessionCreate) -> Optional[InterviewSession]:
+    """An interview with the same setup from the last day that has no scored
+    answer yet: opened and left, or cut short by an error."""
+    scored = (
+        select(InterviewQuestion.session_id)
+        .join(InterviewAnswer, InterviewAnswer.question_id == InterviewQuestion.id)
+        .join(AnswerEvaluation, AnswerEvaluation.answer_id == InterviewAnswer.id)
+    )
+    return (await db.execute(
+        select(InterviewSession)
+        .where(
+            InterviewSession.user_id == user.id, InterviewSession.session_type == "interview",
+            InterviewSession.status == "in_progress", InterviewSession.mode == payload.mode,
+            InterviewSession.difficulty == payload.difficulty,
+            InterviewSession.job_id.is_not_distinct_from(payload.job_id),
+            InterviewSession.custom_topic.is_not_distinct_from(payload.custom_topic),
+            InterviewSession.created_at > datetime.now(timezone.utc) - timedelta(days=1),
+            InterviewSession.id.not_in(scored),
+        )
+        .options(selectinload(InterviewSession.questions).selectinload(InterviewQuestion.answers))
+        .order_by(InterviewSession.created_at.desc()).limit(1)
+    )).scalar_one_or_none()
+
+
+@router.get("", response_model=list[SessionListItem])
+async def list_sessions(
+    user: Annotated[User, Depends(get_current_user)],
+    db: Annotated[AsyncSession, Depends(get_db)],
+    session_type: Optional[SessionType] = None,
+    limit: int = Query(20, ge=1, le=50),
+    offset: int = Query(0, ge=0),
+) -> list[dict]:
+    """Past interviews and speech sessions, newest first. Sessions that were
+    opened but never answered have nothing to show, so they're left out."""
+    answered = (
+        select(InterviewQuestion.session_id).join(InterviewAnswer, InterviewAnswer.question_id == InterviewQuestion.id)
+    )
+    stmt = (
+        select(InterviewSession)
+        .where(InterviewSession.user_id == user.id, InterviewSession.id.in_(answered))
+        .options(selectinload(InterviewSession.questions).selectinload(InterviewQuestion.answers)
+                 .selectinload(InterviewAnswer.evaluation))
+        .order_by(InterviewSession.created_at.desc()).limit(limit).offset(offset)
+    )
+    if session_type:
+        stmt = stmt.where(InterviewSession.session_type == session_type)
+    return [summarize_session(s) for s in (await db.execute(stmt)).scalars().all()]
 
 
 @router.get("/{session_id}", response_model=InterviewSessionOut)
@@ -128,6 +211,32 @@ async def get_session(
     return await _get_owned_session(db, user, session_id)
 
 
+@router.get("/{session_id}/report", response_model=SessionReportOut)
+async def get_report(
+    session_id: uuid.UUID,
+    user: Annotated[User, Depends(get_current_user)],
+    db: Annotated[AsyncSession, Depends(get_db)],
+) -> dict:
+    """Every answer with its feedback, what held the score back, and what to
+    practice next. Built from stored evaluations: no AI call."""
+    return build_report(await _get_owned_session(db, user, session_id), plan_of(user))
+
+
+@router.delete("/{session_id}", status_code=status.HTTP_204_NO_CONTENT)
+async def delete_session(
+    session_id: uuid.UUID,
+    user: Annotated[User, Depends(get_current_user)],
+    db: Annotated[AsyncSession, Depends(get_db)],
+) -> None:
+    """Deletes one session with its answers, feedback and metrics, and takes
+    it out of the user's progress. Monthly usage is not refunded."""
+    await _get_owned_session(db, user, session_id)
+    await db.execute(delete(CandidateProgress).where(CandidateProgress.interview_session_id == session_id))
+    # A database-level delete: every child table cascades from this row.
+    await db.execute(delete(InterviewSession).where(InterviewSession.id == session_id))
+    await db.commit()
+
+
 @router.post("/{session_id}/answers", status_code=status.HTTP_201_CREATED)
 async def submit_answer(
     session_id: uuid.UUID,
@@ -136,13 +245,15 @@ async def submit_answer(
     db: Annotated[AsyncSession, Depends(get_db)],
 ) -> dict:
     session = await _get_owned_session(db, user, session_id)
+    _require_open(session)
     question = next((q for q in session.questions if q.id == payload.question_id), None)
     if question is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Question not found")
 
     answer = InterviewAnswer(
         question_id=question.id, transcript=payload.transcript, input_mode=payload.input_mode,
-        duration_seconds=payload.duration_seconds, retry_of_answer_id=payload.retry_of_answer_id,
+        duration_seconds=payload.duration_seconds,
+        retry_of_answer_id=question.answer.id if question.answer else None,
     )
     db.add(answer)
     await db.commit()
@@ -151,61 +262,82 @@ async def submit_answer(
 
 
 @router.post("/{session_id}/evaluate", response_model=EvaluationOut)
+@limiter.limit(ai_rate_limit)
 async def evaluate_answer(
+    request: Request,
     session_id: uuid.UUID,
     payload: EvaluateAnswerRequest,
     user: Annotated[User, Depends(get_current_user)],
     db: Annotated[AsyncSession, Depends(get_db)],
-) -> AnswerEvaluation:
+) -> dict:
     session = await _get_owned_session(db, user, session_id)
+    plan = plan_of(user)
 
-    # Look the answer up directly. Walking question.answer can't work:
-    # that relationship is one-to-one, but "One more try" adds a second
-    # answer to the same question, so a retry would be invisible and fail
-    # with "Answer not found". Joining on session_id also enforces that
-    # the answer belongs to this user's session.
-    row = (await db.execute(
-        select(InterviewAnswer, InterviewQuestion.prompt)
-        .join(InterviewQuestion, InterviewAnswer.question_id == InterviewQuestion.id)
-        .where(InterviewAnswer.id == payload.answer_id, InterviewQuestion.session_id == session.id)
-    )).first()
-    if row is None:
+    found = next(((q, a) for q in session.questions for a in q.answers if a.id == payload.answer_id), None)
+    if found is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Answer not found")
-    answer, question_prompt = row
+    question, answer = found
+    first_question = question.order_index == 0
+    if answer.evaluation:  # a repeated request: return what we have, don't pay twice
+        return present_evaluation(answer.evaluation, plan, first_question=first_question)
+    _require_open(session)
 
     # Per-session cap — the thing that actually bounds a session's cost.
-    plan = user.subscription.plan if user.subscription else "free"
-    caps = session_caps(plan)
-    limit = caps["max_speech_attempts"] if session.session_type == "speech_practice" else caps["max_evaluations"]
-    used = (await db.execute(
-        select(func.count(AnswerEvaluation.id))
-        .join(InterviewAnswer, AnswerEvaluation.answer_id == InterviewAnswer.id)
-        .join(InterviewQuestion, InterviewAnswer.question_id == InterviewQuestion.id)
-        .where(InterviewQuestion.session_id == session.id)
-    )).scalar_one()
-    if used >= limit:
-        noun = "attempts" if session.session_type == "speech_practice" else "scored answers"
+    limit = _evaluation_cap(session, plan)
+    scored = [a for q in session.questions for a in q.answers if a.evaluation]
+    is_speech = session.session_type == "speech_practice"
+    if len(scored) >= limit:
+        noun = "attempts" if is_speech else "scored answers"
         raise HTTPException(
             status_code=status.HTTP_409_CONFLICT,
             detail=f"You've used all {limit} {noun} for this session on the {plan.title()} plan. "
-                   "Finish to see your results, or upgrade for longer sessions.",
+                   "Finish to see your results" + (", or upgrade for longer sessions." if plan != "pro" else "."),
         )
+
+    # A session counts from its first scored answer. If anything fails before
+    # that, it hasn't cost the user one of their sessions.
+    feature = "speech_practice" if is_speech else "interview_session"
+    charge = not scored
+    if charge:
+        await ensure_within_limit(db, user.id, plan, feature)
+
+    # A control question is judged together with the answer it tests.
+    tested = next(
+        ({"question": q.prompt, "answer": a.transcript} for q in session.questions for a in q.answers
+         if a.id == question.generated_from_answer_id), None,
+    ) if question.is_control else None
 
     ai = get_ai_service()
     result = await ai.evaluate_answer(
-        db, user.id, mode=session.mode, question=question_prompt, answer=answer.transcript, locale=user.locale,
+        db, user.id, mode=session.mode, question=question.prompt, answer=answer.transcript, locale=user.locale,
+        tested=tested,
+    )
+    if is_empty_evaluation(result):
+        # Better to say so than to store an unexplained 0/10.
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="We couldn't score that answer just now. Nothing was counted. Please try again.",
+        )
+    answered = [q for q in session.questions if q.answers]
+    result = finalize_evaluation(
+        result, question=question.prompt, answer=answer.transcript, locale=user.locale,
+        tested=tested["answer"] if tested else None,
+        other_answers=[(n, a.transcript) for n, q in enumerate(answered, 1) if q.id != question.id for a in q.answers],
+        earlier_suggestions=[a.evaluation.suggested_answer for a in scored if a.evaluation.suggested_answer],
     )
 
     evaluation = AnswerEvaluation(
         answer_id=answer.id, score=result.score, strengths=result.strengths,
         improvements=result.improvements, missing_points=result.missing_points,
         suggested_answer=result.suggested_answer, practice_focus=result.practice_focus,
-        criteria_breakdown=result.criteria_breakdown,
+        language_notes=result.language_notes, criteria_breakdown=result.criteria_breakdown,
+        claim_check=result.claim_check.model_dump() if result.claim_check else None,
     )
     db.add(evaluation)
     await db.commit()
-    await db.refresh(evaluation)
-    return evaluation
+    if charge:
+        await record_usage(db, user.id, feature)
+    return present_evaluation(evaluation, plan, first_question=first_question)
 
 
 @router.post("/{session_id}/next-question", response_model=QuestionOut, status_code=status.HTTP_201_CREATED)
@@ -218,24 +350,30 @@ async def next_question(
     questions up front (section 14), keeping AI cost proportional to
     actual usage."""
     session = await _get_owned_session(db, user, session_id)
+    _require_open(session)
 
-    plan = user.subscription.plan if user.subscription else "free"
+    plan = plan_of(user)
     max_q = session_caps(plan)["max_questions"]
     if len(session.questions) >= max_q:
         raise HTTPException(
             status_code=status.HTTP_409_CONFLICT,
             detail=f"This session has reached its {max_q}-question limit on the {plan.title()} plan. "
-                   "Finish to see your results, or upgrade for longer sessions.",
+                   "Finish to see your results" + (", or upgrade for longer sessions." if plan != "pro" else "."),
         )
 
+    if session.questions and not session.questions[-1].best_answer:
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="Answer the current question first.")
+
+    answered = [q for q in session.questions if q.answer]
+    tested_ids = {q.generated_from_answer_id for q in session.questions if q.is_control}
     previous_qa = [
-        {"question": q.prompt, "answer": q.answer.transcript}
-        for q in sorted(session.questions, key=lambda x: x.order_index)
-        if q.answer
+        {
+            "question": q.prompt, "answer": q.answer.transcript,
+            # Not to be tested (again) by a control question.
+            "closed": q.is_control or any(a.id in tested_ids for a in q.answers),
+        }
+        for q in answered
     ]
-    last_answered = next(
-        (q.answer for q in reversed(session.questions) if q.answer), None
-    )
 
     job_title, job_requirements = await _job_context(db, user, session.job_id)
     candidate_summary = await _candidate_summary(db, user)
@@ -244,15 +382,21 @@ async def next_question(
     generated = await ai.generate_question(
         db, user.id, mode=session.mode, difficulty=session.difficulty, job_title=job_title,
         job_requirements=job_requirements, candidate_summary=candidate_summary,
-        previous_qa=previous_qa, custom_topic=None, locale=user.locale,
+        previous_qa=previous_qa, custom_topic=session.custom_topic, locale=user.locale, seed=session.id.int,
     )
+
+    # Only trust the model's pick if it's one of the answers it was offered.
+    is_control = is_control_turn(len(answered)) and bool(generated.prompt) \
+        and generated.about_answer in testable_answers(previous_qa)
+    source = answered[generated.about_answer - 1] if is_control else answered[-1] if answered else None
 
     question = InterviewQuestion(
         session_id=session.id,
         order_index=max((q.order_index for q in session.questions), default=-1) + 1,
-        category=generated.category,
+        category="Follow-up" if is_control else generated.category,
+        is_control=is_control,
         prompt=generated.prompt or "What would you do differently next time?",
-        generated_from_answer_id=last_answered.id if last_answered else None,
+        generated_from_answer_id=source.answer.id if source else None,
     )
     db.add(question)
     await db.commit()
@@ -267,56 +411,19 @@ async def complete_session(
     db: Annotated[AsyncSession, Depends(get_db)],
 ) -> InterviewSession:
     session = await _get_owned_session(db, user, session_id)
+    if session.status == "completed":  # a double click must not count twice
+        return session
 
-    scores = [q.answer.evaluation.score for q in session.questions if q.answer and q.answer.evaluation]
-    if scores:
-        session.overall_score = round(mean(scores), 1)
-        # Communication/structure are approximated from criteria_breakdown
-        # keys when the model supplied them; this is a simple aggregate,
-        # refined further in Phase 6 (progress analytics).
-        comm_scores, struct_scores, tech_scores = [], [], []
-        for q in session.questions:
-            if q.answer and q.answer.evaluation and q.answer.evaluation.criteria_breakdown:
-                cb = q.answer.evaluation.criteria_breakdown
-                if "clarity" in cb:
-                    comm_scores.append(cb["clarity"])
-                if "structure" in cb:
-                    struct_scores.append(cb["structure"])
-                for key in ("correctness", "depth", "reasoning"):
-                    if key in cb:
-                        tech_scores.append(cb[key])
-        session.communication_score = round(mean(comm_scores), 1) if comm_scores else None
-        session.structure_score = round(mean(struct_scores), 1) if struct_scores else None
-        session.technical_score = round(mean(tech_scores), 1) if tech_scores else None
-
+    scores = score_session(session)
+    session.overall_score = scores["overall"]
+    session.communication_score = scores["communication"]
+    session.structure_score = scores["structure"]
+    session.technical_score = scores["technical"]
     session.status = "completed"
 
-    # Collect the weakness data BEFORE committing. db.refresh() below
-    # expires this instance's loaded relationships, so touching
-    # session.questions afterwards would trigger a lazy load and raise
-    # MissingGreenlet under the async engine.
-    weaknesses: list[str] = []
-    if scores:
-        for q in session.questions:
-            if q.answer and q.answer.evaluation:
-                weaknesses.extend(q.answer.evaluation.improvements or [])
-                weaknesses.extend(q.answer.evaluation.missing_points or [])
-
-    await db.commit()
-    # Refresh only the scalar columns we just wrote — passing
-    # attribute_names keeps the eagerly-loaded relationships intact.
-    await db.refresh(
-        session,
-        attribute_names=["status", "overall_score", "communication_score",
-                         "structure_score", "technical_score", "duration_seconds"],
-    )
-
-    # Feed Progress tracking (section 21) — one snapshot per completed
-    # session, with recurring weaknesses drawn straight from the AI's own
-    # per-answer "improvements"/"missing_points", not re-derived.
-    if scores:
-        from datetime import datetime, timezone
-
+    # Feed Progress tracking (section 21): one snapshot per completed
+    # session, with the weaknesses the report shows, worst first.
+    if scores["overall"] is not None:
         db.add(CandidateProgress(
             user_id=user.id,
             recorded_at=datetime.now(timezone.utc),
@@ -325,10 +432,9 @@ async def complete_session(
             technical_score=session.technical_score,
             communication_score=session.communication_score,
             structure_score=session.structure_score,
-            recurring_weaknesses=weaknesses[:10],
+            recurring_weaknesses=[w["detail"] for w in find_weaknesses(session, limit=5)],
         ))
-        await db.commit()
-
+    await db.commit()
     return session
 
 
@@ -337,7 +443,9 @@ async def complete_session(
     response_model=VoiceAnswerResponse,
     status_code=status.HTTP_201_CREATED,
 )
+@limiter.limit(ai_rate_limit)
 async def submit_voice_answer(
+    request: Request,
     session_id: uuid.UUID,
     question_id: uuid.UUID,
     audio: UploadFile,
@@ -350,9 +458,15 @@ async def submit_voice_answer(
     metrics are ever persisted (section 15/16). No file is written to
     disk or object storage at any point in this request."""
     session = await _get_owned_session(db, user, session_id)
+    _require_open(session)
     question = next((q for q in session.questions if q.id == question_id), None)
     if question is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Question not found")
+    # Transcribing costs money too, scored or not. Leave room for retakes.
+    if sum(len(q.answers) for q in session.questions) >= 2 * _evaluation_cap(session, plan_of(user)):
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT, detail="This session has reached its recording limit. Finish to see your results.",
+        )
 
     if audio.content_type not in ALLOWED_AUDIO_TYPES:
         raise HTTPException(
@@ -424,7 +538,7 @@ async def submit_visual_metrics(
     only trace that video coaching was used."""
     session = await _get_owned_session(db, user, session_id)
     answer = next(
-        (q.answer for q in session.questions if q.answer and q.answer.id == answer_id), None
+        (a for q in session.questions for a in q.answers if a.id == answer_id), None
     )
     if answer is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Answer not found")

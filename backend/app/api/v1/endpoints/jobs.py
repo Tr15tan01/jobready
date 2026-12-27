@@ -11,14 +11,14 @@ from app.core.config import settings
 from app.data.example_jobs import get_example, list_examples
 from app.db.session import get_db
 from app.models.job import Job, JobMatch, JobRequirement
-from app.models.resume import ResumeVersion
+from app.models.resume import Resume, ResumeVersion
 from app.models.user import User
 from app.schemas.job import JobCreate, JobMatchOut, JobOut, MatchRequest
 from app.services.ai.base import get_ai_service
 from app.services.ai.embeddings import cosine_similarity, embed_text
 from app.services.auth.jwt import get_current_user
 from app.services.matching.scorer import combine_scores, score_experience, score_skill_list
-from app.services.usage import check_and_increment_usage
+from app.services.usage import ensure_within_limit, record_usage
 
 router = APIRouter()
 
@@ -152,13 +152,14 @@ async def match_job(
     version = (await db.execute(
         select(ResumeVersion).join(ResumeVersion.resume).where(
             ResumeVersion.id == payload.resume_version_id,
+            Resume.user_id == user.id,  # never match against someone else's resume
         )
     )).scalar_one_or_none()
     if version is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Resume version not found")
 
     plan = user.subscription.plan if user.subscription else "free"
-    await check_and_increment_usage(db, user.id, plan, "job_match")
+    await ensure_within_limit(db, user.id, plan, "job_match")
 
     content = version.content or {}
     candidate_skills = [s.get("name", "") for s in content.get("skills", []) if s.get("name")]
@@ -178,7 +179,7 @@ async def match_job(
         candidate_text = " ".join(candidate_skills) + " " + " ".join(
             we.get("description", "") for we in content.get("work_experience", [])
         )
-        candidate_embedding = await embed_text(db, candidate_text)
+        candidate_embedding = await embed_text(db, candidate_text, user.id)
         if candidate_embedding:
             similarity = cosine_similarity(job.embedding, candidate_embedding)
             technical_score = round((technical_score + similarity) / 2, 3)
@@ -215,6 +216,7 @@ async def match_job(
     )
     db.add(match)
     await db.commit()
+    await record_usage(db, user.id, "job_match")
     await db.refresh(match)
     return match
 

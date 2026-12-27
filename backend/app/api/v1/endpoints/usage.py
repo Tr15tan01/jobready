@@ -12,9 +12,10 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.db.session import get_db
 from app.models.user import UsageRecord, User
+from app.prompts.interview_question import control_questions_in
 from app.services.auth.jwt import get_current_user
 from app.core.config import settings
-from app.services.usage import _LIMITS, session_caps, speech_topic_limit
+from app.services.usage import _LIMITS, plan_of, session_caps, speech_topic_limit
 
 router = APIRouter()
 
@@ -30,54 +31,54 @@ FEATURE_LABELS = {
 def _plan_descriptions() -> dict:
     """Built from the live config so the listed numbers can never drift
     from what's enforced. Lists only differences that actually exist in
-    code — e.g. video answers work on every plan, so video isn't sold as
-    a paid-only feature."""
-    def caps(plan):
-        return session_caps(plan)
+    code; the pricing page and Settings both render exactly this."""
+    def quota(plan: str) -> list[str]:
+        L, caps, topics = _LIMITS[plan], session_caps(plan), speech_topic_limit(plan)
+        top = "All " if plan == "pro" else ""
+        return [
+            f"{L['interview_session']} interviews a month, up to {caps['max_questions']} questions each",
+            f"{L['speech_practice']} speech sessions a month, {caps['max_speech_attempts']} attempts each",
+            f"{top}{topics} topics per speech type",
+            f"{L['job_match']} job matches · {L['resume_analysis']} resume analyses · {L['resume_generation']} AI-built resumes",
+        ]
 
-    def L(plan):
-        return _LIMITS[plan]
+    def plans_line(plan: str) -> str:
+        n = _LIMITS[plan]["learning_plan"]
+        return f"{n} personalized learning plan{'s' if n != 1 else ''} a month"
 
-    shared = [
-        "Text, voice and video answers",
-        "Score and written feedback on every answer",
-        "Transparent job-match scoring",
-        "Video analysed on your device — never uploaded",
-    ]
+    def controls(plan: str) -> int:
+        return control_questions_in(session_caps(plan)["max_questions"])
+
     return {
         "free": {
-            "name": "Free", "price": "$0", "tagline": "Everything you need to start practising.",
+            "name": "Free", "price": "$0", "tagline": "Try it properly, no card needed.",
             "features": [
-                f"{L('free')['interview_session']} interviews a month, up to {caps('free')['max_questions']} questions each",
-                f"{L('free')['speech_practice']} speech sessions a month, {caps('free')['max_speech_attempts']} attempts each",
-                f"{speech_topic_limit('free')} topics per speech type",
-                f"{L('free')['job_match']} job matches · {L('free')['resume_analysis']} resume analyses · {L('free')['resume_generation']} AI-built resumes",
-                *shared,
-                "Delivery summary: face in frame and speaking pace",
+                *quota("free"), plans_line("free"),
+                "Score, strengths and improvements on every answer",
+                "Full feedback on the first question of each session",
+                f"{controls('free')} control question per interview: does your story hold up?",
+                "Session report with your biggest weakness",
+                "Text, voice and video answers, with video analyzed on your device",
             ],
         },
         "premium": {
             "name": "Premium", "price": f"${settings.PREMIUM_PRICE_USD:g}/mo", "tagline": "For an active job search.",
             "features": [
-                f"{L('premium')['interview_session']} interviews a month, up to {caps('premium')['max_questions']} questions each",
-                f"{L('premium')['speech_practice']} speech sessions a month, {caps('premium')['max_speech_attempts']} attempts each",
-                f"{speech_topic_limit('premium')} topics per speech type",
-                f"{L('premium')['job_match']} job matches · {L('premium')['resume_analysis']} resume analyses · {L('premium')['resume_generation']} AI-built resumes",
-                f"{L('premium')['learning_plan']} personalised learning plans a month",
-                "Full delivery analysis: eye contact, head movement, filler words and observations",
-                "Longer sessions with more retries per question",
+                *quota("premium"), plans_line("premium"),
+                "A stronger version of every answer, built only from what you said",
+                "Score breakdown on every answer: see exactly where points were lost",
+                f"{controls('premium')} control questions per interview, showing what didn't hold up and how to prepare",
+                "Grammar and wording fixes on every answer",
+                "Full session report: top 3 weaknesses and your next exercise",
+                "Full delivery analysis: eye contact, head movement and filler words",
             ],
         },
         "pro": {
             "name": "Pro", "price": f"${settings.PRO_PRICE_USD:g}/mo", "tagline": "For intensive preparation.",
             "features": [
-                f"{L('pro')['interview_session']} interviews a month, up to {caps('pro')['max_questions']} questions each",
-                f"{L('pro')['speech_practice']} speech sessions a month, {caps('pro')['max_speech_attempts']} attempts each",
-                f"All {speech_topic_limit('pro')} topics per speech type",
-                f"{L('pro')['job_match']} job matches · {L('pro')['resume_analysis']} resume analyses · {L('pro')['resume_generation']} AI-built resumes",
-                f"{L('pro')['learning_plan']} personalised learning plans a month",
-                "Full delivery analysis: eye contact, head movement, filler words and observations",
-                "Our longest sessions and most retries per question",
+                "Everything in Premium", *quota("pro"), plans_line("pro"),
+                f"{controls('pro')} control questions per interview",
+                "Our longest interviews, with the most room for retries",
             ],
         },
     }
@@ -94,7 +95,7 @@ async def get_usage(
 ) -> dict:
     """Current plan, its limits, and how much of each the user has spent
     this calendar month."""
-    plan = user.subscription.plan if user.subscription else "free"
+    plan = plan_of(user)
     limits = _LIMITS.get(plan, _LIMITS["free"])
     period = _current_period()
 

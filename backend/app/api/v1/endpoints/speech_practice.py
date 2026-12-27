@@ -13,7 +13,7 @@ from app.models.interview import InterviewQuestion, InterviewSession
 from app.models.user import User
 from app.schemas.speech_practice import StartSpeechPracticeRequest, StartSpeechPracticeResponse
 from app.services.auth.jwt import get_current_user
-from app.services.usage import SPEECH_TOPICS, check_and_increment_usage, speech_topic_limit
+from app.services.usage import SPEECH_TOPICS, ensure_within_limit, plan_of, speech_topic_limit
 
 router = APIRouter()
 
@@ -59,8 +59,10 @@ async def start_speech_practice(
     metrics, complete) reuses the existing /interviews endpoints
     unchanged, since the flow - prompt, speak, transcript + metrics,
     evaluation, score, retry or finish - is identical."""
-    plan = user.subscription.plan if user.subscription else "free"
-    await check_and_increment_usage(db, user.id, plan, "speech_practice")
+    plan = plan_of(user)
+    # Checked here, counted when the first answer is scored (see
+    # interviews.evaluate_answer): opening a topic costs the user nothing.
+    await ensure_within_limit(db, user.id, plan, "speech_practice")
 
     limit = speech_topic_limit(plan)
     recent = await _recent_prompts(db, user, payload.mode)
@@ -111,7 +113,7 @@ async def shuffle_topic(
             detail="You've already answered this topic. Finish, then start a new session for a fresh topic.",
         )
 
-    plan = user.subscription.plan if user.subscription else "free"
+    plan = plan_of(user)
     limit = speech_topic_limit(plan)
     recent = [question.prompt, *await _recent_prompts(db, user, session.mode)]
     question.prompt = get_random_prompt(session.mode, limit=limit, recent=recent)

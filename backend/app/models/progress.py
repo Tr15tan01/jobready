@@ -88,6 +88,11 @@ class AICache(Base, UUIDPKMixin, TimestampMixin):
     (section 25) — e.g. resume/job extraction, embeddings."""
     __tablename__ = "ai_cache"
 
+    # Set for results derived from personal data (resumes), so deleting the
+    # account deletes them too. Null for shared results such as job postings.
+    user_id: Mapped[Optional[uuid.UUID]] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("users.id", ondelete="CASCADE"), nullable=True, index=True
+    )
     cache_key: Mapped[str] = mapped_column(String(128), unique=True, index=True, nullable=False)
     feature: Mapped[str] = mapped_column(String(64), nullable=False)
     input_hash: Mapped[str] = mapped_column(String(64), nullable=False)

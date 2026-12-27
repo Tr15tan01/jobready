@@ -1,8 +1,9 @@
 import uuid
 from typing import Optional
 
-from sqlalchemy import Float, ForeignKey, Integer, String, Text
+from sqlalchemy import Boolean, Float, ForeignKey, Integer, String, Text
 from sqlalchemy.dialects.postgresql import JSONB, UUID
+from sqlalchemy.sql import false
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.db.base import Base, TimestampMixin, UUIDPKMixin
@@ -26,6 +27,8 @@ class InterviewSession(Base, UUIDPKMixin, TimestampMixin):
     # session (persuasive/impromptu/etc.) — both reuse the same question/
     # answer/evaluation/metrics tables since the flow is identical.
     session_type: Mapped[str] = mapped_column(String(16), default="interview", nullable=False)  # interview|speech_practice
+    # Topic the user typed for a "custom" interview; every question needs it.
+    custom_topic: Mapped[Optional[str]] = mapped_column(String(300), nullable=True)
     camera_enabled: Mapped[bool] = mapped_column(default=False, nullable=False)
     status: Mapped[str] = mapped_column(String(16), default="in_progress", nullable=False)  # in_progress|completed|abandoned
     duration_seconds: Mapped[Optional[int]] = mapped_column(Integer, nullable=True)
@@ -68,11 +71,28 @@ class InterviewQuestion(Base, UUIDPKMixin, TimestampMixin):
         nullable=True,
     )
 
+    # A control question tests a claim made in an earlier answer, which is then
+    # the one in generated_from_answer_id.
+    is_control: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false(), nullable=False)
+
     session: Mapped["InterviewSession"] = relationship(back_populates="questions")
-    answer: Mapped[Optional["InterviewAnswer"]] = relationship(
-        back_populates="question", uselist=False, cascade="all, delete-orphan",
-        foreign_keys="InterviewAnswer.question_id",
+    # One question can have several answers: "One more try" adds another.
+    answers: Mapped[list["InterviewAnswer"]] = relationship(
+        back_populates="question", cascade="all, delete-orphan",
+        foreign_keys="InterviewAnswer.question_id", order_by="InterviewAnswer.created_at",
     )
+
+    @property
+    def answer(self) -> Optional["InterviewAnswer"]:
+        """The latest attempt."""
+        return self.answers[-1] if self.answers else None
+
+    @property
+    def best_answer(self) -> Optional["InterviewAnswer"]:
+        """The highest-scoring attempt: what the question counts as, so a
+        retry can only help."""
+        scored = [a for a in self.answers if a.evaluation]
+        return max(scored, key=lambda a: a.evaluation.score) if scored else None
 
 
 class InterviewAnswer(Base, UUIDPKMixin, TimestampMixin):
@@ -89,7 +109,7 @@ class InterviewAnswer(Base, UUIDPKMixin, TimestampMixin):
     )
 
     question: Mapped["InterviewQuestion"] = relationship(
-        back_populates="answer", foreign_keys=[question_id]
+        back_populates="answers", foreign_keys=[question_id]
     )
     evaluation: Mapped[Optional["AnswerEvaluation"]] = relationship(
         back_populates="answer", uselist=False, cascade="all, delete-orphan"
@@ -116,7 +136,11 @@ class AnswerEvaluation(Base, UUIDPKMixin, TimestampMixin):
     missing_points: Mapped[Optional[list]] = mapped_column(JSONB, nullable=True)
     suggested_answer: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
     practice_focus: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
+    # Grammar and word-choice corrections; separate because they don't affect the score.
+    language_notes: Mapped[Optional[list]] = mapped_column(JSONB, nullable=True)
     criteria_breakdown: Mapped[Optional[dict]] = mapped_column(JSONB, nullable=True)
+    # Control questions only: did this answer back up the earlier claim?
+    claim_check: Mapped[Optional[dict]] = mapped_column(JSONB, nullable=True)
 
     answer: Mapped["InterviewAnswer"] = relationship(back_populates="evaluation")
 

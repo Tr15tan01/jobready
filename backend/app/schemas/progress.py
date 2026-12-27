@@ -27,6 +27,9 @@ class ProgressPointOut(BaseModel):
     technical_score: Optional[float]
     communication_score: Optional[float]
     structure_score: Optional[float]
+    session_id: Optional[UUID] = None
+    session_type: str = "interview"
+    label: str = "Session"
 
     model_config = {"from_attributes": True}
 
@@ -37,6 +40,12 @@ class ProgressSummaryOut(BaseModel):
     interview_readiness_pct: Optional[float] = None
     communication_pct: Optional[float] = None
     technical_readiness_pct: Optional[float] = None
+    # Why a score may still be empty: "2 of 3 interviews".
+    readiness_min_sessions: int = 3
+    readiness_min_answers: int = 3
+    interviews_counted: int = 0
+    communication_sessions_counted: int = 0
+    technical_interviews_counted: int = 0
     recent_interview_score: Optional[float] = None
     weakest_areas: list[str] = Field(default_factory=list)
     recommended_next_action: Optional[str] = None

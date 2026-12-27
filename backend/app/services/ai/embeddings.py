@@ -6,27 +6,25 @@ is never re-embedded.
 """
 import math
 from typing import Optional
+from uuid import UUID
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import settings
-from app.services.ai.gemini_client import hash_input
+from app.services.ai.gemini_client import _client, hash_input
 from app.services.cache.ai_cache import get_cached, set_cached
 
 
-async def embed_text(db: AsyncSession, text: str) -> Optional[list[float]]:
+async def embed_text(db: AsyncSession, text: str, user_id: Optional[UUID] = None) -> Optional[list[float]]:
     if not settings.EMBEDDINGS_ENABLED or not text.strip():
         return None
 
-    cache_key = hash_input("embedding", settings.GEMINI_EMBEDDING_MODEL, text)
+    cache_key = hash_input("embedding", str(user_id or ""), settings.GEMINI_EMBEDDING_MODEL, text)
     cached = await get_cached(db, cache_key)
     if cached is not None:
         return cached.get("vector")
 
-    from google import genai  # lazy import — only needed when embeddings are on
-
-    client = genai.Client(api_key=settings.GEMINI_API_KEY)
-    result = client.models.embed_content(
+    result = await _client().aio.models.embed_content(
         model=settings.GEMINI_EMBEDDING_MODEL,
         contents=text,
         # gemini-embedding-001 defaults to 3072 dims; request the
@@ -37,7 +35,7 @@ async def embed_text(db: AsyncSession, text: str) -> Optional[list[float]]:
 
     await set_cached(
         db, cache_key, feature="embedding", input_hash=cache_key,
-        result={"vector": vector}, model=settings.GEMINI_EMBEDDING_MODEL,
+        result={"vector": vector}, model=settings.GEMINI_EMBEDDING_MODEL, user_id=user_id,
     )
     return vector
 

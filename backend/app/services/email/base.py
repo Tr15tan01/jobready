@@ -3,11 +3,13 @@ Email delivery behind a provider interface (same pattern as AIService,
 SpeechProvider, BillingProvider). The default "log" provider just logs
 the content server-side — enough to develop and test the full
 registration/verification/password-reset flow without SMTP/API keys.
-Swap in a real provider (SES, Postmark, Resend, ...) by implementing
-this interface and switching EMAIL_PROVIDER.
+Set EMAIL_PROVIDER=resend (with RESEND_API_KEY and EMAIL_FROM) to send
+real email, or implement this interface for another service.
 """
 import logging
 from abc import ABC, abstractmethod
+
+import httpx
 
 from app.core.config import settings
 
@@ -24,7 +26,24 @@ class LogEmailProvider(EmailProvider):
         logger.info("EMAIL to=%s subject=%r\n%s", to, subject, body)
 
 
+class ResendEmailProvider(EmailProvider):
+    """https://resend.com over HTTPS, so it works on hosts that block SMTP."""
+
+    async def send(self, *, to: str, subject: str, body: str) -> None:
+        async with httpx.AsyncClient(timeout=10) as client:
+            response = await client.post(
+                "https://api.resend.com/emails",
+                headers={"Authorization": f"Bearer {settings.RESEND_API_KEY}"},
+                json={"from": settings.EMAIL_FROM, "to": [to], "subject": subject, "text": body},
+            )
+            response.raise_for_status()
+
+
 def get_email_provider() -> EmailProvider:
+    if settings.EMAIL_PROVIDER == "resend":
+        if not settings.email_enabled:
+            raise ValueError("EMAIL_PROVIDER=resend needs RESEND_API_KEY and EMAIL_FROM")
+        return ResendEmailProvider()
     if settings.EMAIL_PROVIDER == "log":
         return LogEmailProvider()
     raise ValueError(f"Unknown EMAIL_PROVIDER: {settings.EMAIL_PROVIDER}")

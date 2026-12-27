@@ -29,7 +29,7 @@ def test_unknown_model_gets_no_thinking_params():
 def test_every_ai_call_declares_thinking_effort():
     src = inspect.getsource(base.GeminiAIService)
     calls = src.count("generate_structured(")
-    assert src.count('thinking="') == calls, "every AI call must set an explicit thinking effort"
+    assert src.count("thinking=") == calls, "every AI call must set an explicit thinking effort"
 
 
 def test_budgets_leave_room_for_thinking():

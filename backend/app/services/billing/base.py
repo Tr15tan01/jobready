@@ -11,6 +11,7 @@ integration is required on the frontend for a first pass.
 """
 import hashlib
 import hmac
+import logging
 import time
 from abc import ABC, abstractmethod
 from typing import Optional
@@ -40,6 +41,17 @@ class BillingProvider(ABC):
         ...
 
     @abstractmethod
+    async def change_plan(self, subscription_id: str, plan: str) -> None:
+        """Moves an existing subscription to another plan. Never start a
+        second checkout for a subscriber: they would be billed for both."""
+        ...
+
+    @abstractmethod
+    async def cancel_subscription(self, subscription_id: str, *, immediately: bool = False) -> None:
+        """By default the plan stays active until the paid period ends."""
+        ...
+
+    @abstractmethod
     def verify_webhook_signature(self, raw_body: bytes, signature_header: Optional[str]) -> bool: ...
 
     @abstractmethod
@@ -47,10 +59,34 @@ class BillingProvider(ABC):
 
 
 class PaddleBillingProvider(BillingProvider):
+    transport: Optional[httpx.AsyncBaseTransport] = None  # replaced in tests
+
     def __init__(self) -> None:
         self.base_url = PADDLE_API_BASES.get(settings.PADDLE_ENVIRONMENT, PADDLE_API_BASES["sandbox"])
         self.api_key = settings.PADDLE_API_KEY
         self.webhook_secret = settings.PADDLE_WEBHOOK_SECRET
+
+    async def _send(self, method: str, path: str, body: dict) -> dict:
+        async with httpx.AsyncClient(base_url=self.base_url, timeout=15, transport=self.transport) as client:
+            response = await client.request(
+                method, path, json=body, headers={"Authorization": f"Bearer {self.api_key}"},
+            )
+            response.raise_for_status()
+            return response.json().get("data", {})
+
+    async def change_plan(self, subscription_id: str, plan: str) -> None:
+        price_id = PLAN_TO_PRICE_ID.get(plan)
+        if not price_id:
+            raise ValueError(f"No Paddle price configured for plan '{plan}'")
+        await self._send("PATCH", f"/subscriptions/{subscription_id}", {
+            "items": [{"price_id": price_id, "quantity": 1}],
+            "proration_billing_mode": "prorated_immediately",
+        })
+
+    async def cancel_subscription(self, subscription_id: str, *, immediately: bool = False) -> None:
+        await self._send("POST", f"/subscriptions/{subscription_id}/cancel", {
+            "effective_from": "immediately" if immediately else "next_billing_period",
+        })
 
     async def create_checkout(self, *, user_id: UUID, email: str, plan: str) -> str:
         price_id = PLAN_TO_PRICE_ID.get(plan)
@@ -97,6 +133,10 @@ class MockBillingProvider(BillingProvider):
     async def create_checkout(self, *, user_id: UUID, email: str, plan: str) -> str:
         return f"https://sandbox-checkout.paddle.com/mock/{plan}"
 
+    async def change_plan(self, subscription_id: str, plan: str) -> None: ...
+
+    async def cancel_subscription(self, subscription_id: str, *, immediately: bool = False) -> None: ...
+
     def verify_webhook_signature(self, raw_body: bytes, signature_header: Optional[str]) -> bool:
         return signature_header == "test-valid-signature"
 
@@ -126,13 +166,11 @@ def get_billing_provider() -> BillingProvider:
         ) if not value
     ]
     if missing:
+        # Names go to the log for us; customers get a sentence they can use.
+        logging.getLogger("jobready.billing").error("Billing is not configured. Missing: %s", ", ".join(missing))
         raise HTTPException(
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
-            detail=(
-                "Billing is not configured on this server, so upgrades are "
-                f"unavailable. Missing: {', '.join(missing)}. See the Paddle "
-                "setup notes in backend/README.md."
-            ),
+            detail="Payments aren't available yet. You haven't been charged. Please check back soon.",
         )
 
     return PaddleBillingProvider()

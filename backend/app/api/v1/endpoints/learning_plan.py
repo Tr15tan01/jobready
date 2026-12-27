@@ -13,7 +13,7 @@ from app.models.user import User
 from app.schemas.progress import GeneratePlanRequest, ItemUpdateRequest, LearningItemOut, LearningPlanOut
 from app.services.ai.base import get_ai_service
 from app.services.auth.jwt import get_current_user
-from app.services.usage import check_and_increment_usage
+from app.services.usage import ensure_within_limit, record_usage
 
 router = APIRouter()
 
@@ -25,7 +25,7 @@ async def generate_plan(
     db: Annotated[AsyncSession, Depends(get_db)],
 ) -> LearningPlan:
     plan_name = user.subscription.plan if user.subscription else "free"
-    await check_and_increment_usage(db, user.id, plan_name, "learning_plan")
+    await ensure_within_limit(db, user.id, plan_name, "learning_plan")
 
     job_title = None
     skill_gaps: list[str] = []
@@ -86,6 +86,7 @@ async def generate_plan(
         ))
 
     await db.commit()
+    await record_usage(db, user.id, "learning_plan")
     await db.refresh(plan, attribute_names=["items"])
     return plan
 

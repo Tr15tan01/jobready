@@ -157,7 +157,7 @@ PROMPT_BANK: dict[str, list[str]] = {
         "Present the three most important things you've learned in your career so far.",
         "Present a plan for achieving a personal or professional goal.",
         "Explain a trend in your industry and why it matters.",
-        "Present how you'd organise a successful team event on a small budget.",
+        "Present how you'd organize a successful team event on a small budget.",
         "Explain how to make a good first impression in a job interview.",
         "Present the pros and cons of working from home.",
         "Explain a process you do at work, step by step, to a new colleague.",

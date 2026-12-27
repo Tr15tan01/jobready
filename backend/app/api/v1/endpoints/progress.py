@@ -1,9 +1,8 @@
-from collections import Counter
 from datetime import datetime, timedelta, timezone
 from typing import Annotated, Optional
 
 from fastapi import APIRouter, Depends, Query
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.db.session import get_db
@@ -15,7 +14,8 @@ from app.models.progress import CandidateProgress
 from app.models.user import User
 from app.schemas.progress import ProgressPointOut, ProgressSummaryOut
 from app.services.auth.jwt import get_current_user
-from app.services.progress_analytics import AnswerRecord, SessionRecord, build_activity
+from app.services.progress_analytics import AnswerRecord, SessionRecord, build_activity, type_label
+from app.services.session_report import READINESS_MIN_ANSWERS, READINESS_MIN_SESSIONS, readiness
 
 router = APIRouter()
 
@@ -33,29 +33,66 @@ async def get_progress(
     )).scalar_one_or_none()
 
     history_rows = (await db.execute(
-        select(CandidateProgress).where(CandidateProgress.user_id == user.id)
+        select(CandidateProgress, InterviewSession.session_type, InterviewSession.mode)
+        .join(InterviewSession, CandidateProgress.interview_session_id == InterviewSession.id)
+        .where(CandidateProgress.user_id == user.id)
         .order_by(CandidateProgress.recorded_at.asc())
-    )).scalars().all()
+    )).all()
+    rows = [r[0] for r in history_rows]
+    latest_progress = rows[-1] if rows else None
 
-    latest_progress = history_rows[-1] if history_rows else None
-
-    weakness_counter: Counter[str] = Counter()
-    for row in history_rows[-5:]:  # recency-weighted: last 5 sessions
-        weakness_counter.update(row.recurring_weaknesses or [])
-    weakest_areas = [w for w, _ in weakness_counter.most_common(5)]
-
+    weakest_areas = _current_weaknesses(rows)
     recommended_action = _recommend_next_action(latest_match, latest_progress, weakest_areas)
+
+    # How many questions were scored in each session. Only substantial
+    # interviews count towards readiness, never a single answer.
+    answered = dict((await db.execute(
+        select(InterviewQuestion.session_id, func.count(func.distinct(InterviewQuestion.id)))
+        .join(InterviewAnswer, InterviewAnswer.question_id == InterviewQuestion.id)
+        .join(AnswerEvaluation, AnswerEvaluation.answer_id == InterviewAnswer.id)
+        .join(InterviewSession, InterviewSession.id == InterviewQuestion.session_id)
+        .where(InterviewSession.user_id == user.id)
+        .group_by(InterviewQuestion.session_id)
+    )).all())
+    interviews = [
+        r for r, session_type, _ in reversed(history_rows)
+        if session_type == "interview" and answered.get(r.interview_session_id, 0) >= READINESS_MIN_ANSWERS
+    ]
+    communication = [r.communication_score for r in reversed(rows) if r.communication_score is not None]
+    technical = [r.technical_score for r in interviews if r.technical_score is not None]
 
     return ProgressSummaryOut(
         resume_match_pct=latest_match.overall_score if latest_match else None,
-        interview_readiness_pct=(latest_progress.overall_score * 10) if latest_progress else None,
-        communication_pct=(latest_progress.communication_score * 10) if latest_progress and latest_progress.communication_score else None,
-        technical_readiness_pct=(latest_progress.technical_score * 10) if latest_progress and latest_progress.technical_score else None,
-        recent_interview_score=latest_progress.overall_score if latest_progress else None,
+        interview_readiness_pct=readiness([r.overall_score for r in interviews]),
+        communication_pct=readiness(communication),
+        technical_readiness_pct=readiness(technical),
+        readiness_min_sessions=READINESS_MIN_SESSIONS,
+        readiness_min_answers=READINESS_MIN_ANSWERS,
+        interviews_counted=len(interviews),
+        communication_sessions_counted=len(communication),
+        technical_interviews_counted=len(technical),
+        recent_interview_score=next((r.overall_score for r, t, _ in reversed(history_rows) if t == "interview"), None),
         weakest_areas=weakest_areas,
         recommended_next_action=recommended_action,
-        history=[ProgressPointOut.model_validate(r) for r in history_rows],
+        history=[
+            ProgressPointOut(
+                recorded_at=r.recorded_at, overall_score=r.overall_score, technical_score=r.technical_score,
+                communication_score=r.communication_score, structure_score=r.structure_score,
+                session_id=r.interview_session_id, session_type=session_type, label=type_label(session_type, mode),
+            )
+            for r, session_type, mode in history_rows
+        ],
     )
+
+
+def _current_weaknesses(rows_oldest_first: list[CandidateProgress], limit: int = 5) -> list[str]:
+    """The top points from the latest sessions, newest first. The feedback is
+    free text, so counting repeats never found any, and ties went to the
+    OLDEST session: the list never changed however much you practiced."""
+    out: list[str] = []
+    for row in reversed(rows_oldest_first[-5:]):
+        out += [w for w in (row.recurring_weaknesses or [])[:2] if w not in out]
+    return out[:limit]
 
 
 def _recommend_next_action(
@@ -64,9 +101,9 @@ def _recommend_next_action(
     if latest_match is None:
         return "Paste a job description to see how your resume matches."
     if latest_progress is None:
-        return "Run a practice interview to establish your readiness baseline."
+        return "Run a practice interview to set your baseline."
     if weakest_areas:
-        return f"Practice on: {weakest_areas[0]}."
+        return f"Work on this next: {weakest_areas[0]}"
     if latest_match.gaps:
         return f"Address this gap in your resume or plan: {latest_match.gaps[0]}."
     return "Keep practicing to build consistency across sessions."
@@ -109,9 +146,13 @@ async def get_activity(
     )).all()
 
     session_rows = (await db.execute(
-        select(InterviewSession.created_at, InterviewSession.session_type, InterviewSession.mode, InterviewSession.status)
+        select(InterviewSession.created_at, InterviewSession.session_type, InterviewSession.mode, InterviewSession.status, InterviewSession.id)
         .where(InterviewSession.user_id == user.id, InterviewSession.created_at >= since)
     )).all()
+
+    # A session that was opened and never answered isn't practice.
+    answered_ids = {r[2] for r in answer_rows}
+    session_rows = [r for r in session_rows if r[4] in answered_ids]
 
     answers = [
         AnswerRecord(

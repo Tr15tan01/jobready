@@ -55,7 +55,7 @@ Responsibilities:
 
 Required:
 - Doctorate in Clinical Psychology
-- Current licensure / registration to practise
+- Current licensure / registration to practice
 - Experience delivering CBT and other evidence-based interventions
 - Strong knowledge of DSM-5 diagnostic criteria
 
@@ -104,7 +104,7 @@ Responsibilities:
 - Define product vision, strategy and roadmap for your area
 - Gather and prioritise requirements from customers and stakeholders
 - Work closely with engineering and design to ship features
-- Define success metrics and analyse product performance
+- Define success metrics and analyze product performance
 - Run user research and discovery
 
 Required:
@@ -157,7 +157,7 @@ Preferred:
 Responsibilities:
 - Plan and execute multi-channel marketing campaigns
 - Manage paid social and search budgets
-- Analyse campaign performance and optimise for ROI
+- Analyze campaign performance and optimize for ROI
 - Collaborate with creative and content teams
 - Manage relationships with agencies and partners
 
@@ -190,7 +190,7 @@ Responsibilities:
 
 Required:
 - Degree in Mathematics or a closely related subject
-- Recognised teaching qualification
+- Recognized teaching qualification
 - Strong subject knowledge and classroom management skills
 
 Preferred:
@@ -209,7 +209,7 @@ Preferred:
 
 Responsibilities:
 - Build and maintain dashboards and recurring reports
-- Analyse sales, customer and operational data to find trends
+- Analyze sales, customer and operational data to find trends
 - Present findings and recommendations to non-technical stakeholders
 - Ensure data accuracy and consistency across sources
 
@@ -268,14 +268,14 @@ EXAMPLE_JOBS.extend([
     _job("financial-analyst", "Financial Analyst", "Example Investment Group", "Finance & Legal", "Mid-level", "Hybrid",
          "We're hiring a Financial Analyst to drive planning, forecasting and business insight.",
          ["Build and maintain financial models", "Lead budgeting and forecasting cycles",
-          "Analyse variances and explain drivers to leadership", "Prepare board and management reports"],
+          "Analyze variances and explain drivers to leadership", "Prepare board and management reports"],
          ["2+ years in FP&A or financial analysis", "Advanced Excel and financial modelling", "Strong communication skills"],
          ["CFA or MBA", "SQL or BI tool experience", "SaaS metrics knowledge"]),
     _job("paralegal", "Paralegal", "Example Law Partners", "Finance & Legal", "Entry to Mid-level", "On-site",
          "A busy litigation practice is seeking a detail-oriented Paralegal.",
-         ["Draft and proofread legal documents", "Conduct legal research", "Organise case files and discovery materials",
+         ["Draft and proofread legal documents", "Conduct legal research", "Organize case files and discovery materials",
           "Coordinate filings and court deadlines"],
-         ["Paralegal certificate or relevant degree", "Excellent writing and organisation", "Confidentiality and attention to detail"],
+         ["Paralegal certificate or relevant degree", "Excellent writing and organization", "Confidentiality and attention to detail"],
          ["Litigation experience", "E-discovery software experience", "Second language"]),
     _job("hr-generalist", "HR Generalist", "Example Logistics Group", "Operations", "Mid-level", "Hybrid",
          "We're looking for an HR Generalist to support a growing workforce across several sites.",
@@ -298,7 +298,7 @@ EXAMPLE_JOBS.extend([
     _job("content-writer", "Content Writer", "Example Wellness Brand", "Marketing & Sales", "Entry to Mid-level", "Remote",
          "Join our content team to write articles, emails and campaigns people actually want to read.",
          ["Write blog posts, newsletters and web copy", "Research topics and interview subject experts",
-          "Optimise content for search", "Edit and proofread team content"],
+          "Optimize content for search", "Edit and proofread team content"],
          ["Strong portfolio of published writing", "Excellent grammar and style", "Ability to meet deadlines"],
          ["SEO experience", "Health or wellness background", "CMS experience such as WordPress"]),
     _job("support-specialist", "Customer Support Specialist", "Example E-commerce Co.", "Customer Service", "Entry-level", "Remote",
@@ -433,7 +433,7 @@ EXAMPLE_JOBS.extend([
          "Keep the books accurate for a portfolio of small business clients.",
          ["Record transactions and reconcile bank accounts", "Process invoices and payroll",
           "Prepare VAT/sales tax returns", "Answer client questions on their accounts"],
-         ["Bookkeeping experience", "Confidence with accounting software", "Accuracy and organisation"],
+         ["Bookkeeping experience", "Confidence with accounting software", "Accuracy and organization"],
          ["Bookkeeping qualification", "Payroll experience", "Experience with Xero or QuickBooks"]),
     _job("compliance-officer", "Compliance Officer", "Example Digital Bank", "Finance & Legal", "Mid-level", "Hybrid",
          "Help us grow safely by keeping the bank compliant with financial regulations.",
@@ -451,7 +451,7 @@ EXAMPLE_JOBS.extend([
     _job("digital-marketer", "Digital Marketing Specialist", "Example Outdoor Gear", "Marketing & Sales", "Mid-level", "Hybrid",
          "Grow our online sales through paid, social and email marketing.",
          ["Plan and run paid search and social campaigns", "Build email journeys and newsletters",
-          "Report on performance and optimise spend", "Work with the creative team on content"],
+          "Report on performance and optimize spend", "Work with the creative team on content"],
          ["2+ years in digital marketing", "Hands-on experience with ad platforms", "Comfortable with analytics tools"],
          ["E-commerce experience", "SEO knowledge", "Marketing automation tools"]),
     _job("social-media", "Social Media Manager", "Example Food Brand", "Marketing & Sales", "Mid-level", "Remote",
@@ -477,7 +477,7 @@ EXAMPLE_JOBS.extend([
          "Keep shipments moving on time from warehouse to customer.",
          ["Schedule inbound and outbound deliveries", "Track shipments and resolve delays",
           "Liaise with carriers and warehouse teams", "Maintain accurate shipping records"],
-         ["Organised, with strong attention to detail", "Good Excel skills", "Clear communication under pressure"],
+         ["Organized, with strong attention to detail", "Good Excel skills", "Clear communication under pressure"],
          ["Freight or logistics experience", "Warehouse management systems", "Customs documentation knowledge"]),
     _job("electrician", "Electrician", "Example Building Services", "Trades & Engineering", "Mid-level", "On-site",
          "Install and maintain electrical systems in commercial buildings.",
@@ -515,7 +515,7 @@ EXAMPLE_JOBS.extend([
          ["Edit footage into polished videos", "Add graphics, captions and sound", "Adapt content for each platform",
           "Keep a fast, reliable turnaround"],
          ["2+ years editing video professionally", "Premiere Pro, Final Cut or DaVinci Resolve", "A strong reel"],
-         ["Motion graphics in After Effects", "Colour grading", "Audio mixing"]),
+         ["Motion graphics in After Effects", "Color grading", "Audio mixing"]),
     _job("journalist", "Reporter", "Example City News", "Creative & Media", "Entry to Mid-level", "Hybrid",
          "Find and tell the stories that matter to our city.",
          ["Research, report and write news stories", "Interview sources and verify facts",
@@ -531,7 +531,7 @@ EXAMPLE_JOBS.extend([
     # Public sector & nonprofit
     _job("policy-officer", "Policy Officer", "Example City Council", "Public Sector & Nonprofit", "Mid-level", "Hybrid",
          "Shape policies that improve local services.",
-         ["Research and analyse policy options", "Write clear briefings and reports",
+         ["Research and analyze policy options", "Write clear briefings and reports",
           "Consult residents and partners", "Track the impact of policy changes"],
          ["Degree or equivalent experience", "Strong research and writing skills", "Ability to explain complex issues simply"],
          ["Local government experience", "Data analysis skills", "Consultation or engagement experience"]),
@@ -539,13 +539,13 @@ EXAMPLE_JOBS.extend([
          "Raise the money that funds our work with children and families.",
          ["Build relationships with donors and supporters", "Write funding applications",
           "Plan and run fundraising events", "Report on income and impact"],
-         ["Excellent written and spoken communication", "Organised and target-aware", "Passion for the cause"],
+         ["Excellent written and spoken communication", "Organized and target-aware", "Passion for the cause"],
          ["Fundraising experience", "CRM database experience", "Grant writing success"]),
     _job("community-manager", "Community Outreach Coordinator", "Example Food Bank", "Public Sector & Nonprofit", "Entry-level", "On-site",
          "Connect people in need with food and support services.",
-         ["Coordinate volunteers and distribution days", "Build partnerships with local organisations",
+         ["Coordinate volunteers and distribution days", "Build partnerships with local organizations",
           "Talk with clients warmly and without judgement", "Keep simple records of services provided"],
-         ["People skills and empathy", "Organisation", "Comfort speaking to groups"],
+         ["People skills and empathy", "Organization", "Comfort speaking to groups"],
          ["Volunteer management experience", "A second language", "Driving licence"]),
     # Science & research
     _job("lab-technician", "Laboratory Technician", "Example Biotech", "Science & Research", "Entry-level", "On-site",
@@ -556,13 +556,13 @@ EXAMPLE_JOBS.extend([
          ["PCR or cell culture experience", "GLP knowledge", "LIMS experience"]),
     _job("research-scientist", "Research Scientist (Materials)", "Example Energy Lab", "Science & Research", "Senior", "On-site",
          "Develop new materials for next-generation batteries.",
-         ["Design and run experiments", "Analyse and interpret results", "Publish and present findings",
+         ["Design and run experiments", "Analyze and interpret results", "Publish and present findings",
           "Collaborate with engineering on scale-up"],
          ["PhD in materials science, chemistry or physics", "Hands-on characterisation experience", "Publication record"],
          ["Battery research experience", "Grant writing", "Industry collaboration experience"]),
     _job("environmental-consultant", "Environmental Consultant", "Example Green Consulting", "Science & Research", "Mid-level", "Hybrid",
-         "Help organisations understand and reduce their environmental impact.",
-         ["Carry out environmental assessments and site surveys", "Analyse data and write reports",
+         "Help organizations understand and reduce their environmental impact.",
+         ["Carry out environmental assessments and site surveys", "Analyze data and write reports",
           "Advise clients on regulations", "Manage small projects and budgets"],
          ["Degree in environmental science or similar", "Report writing experience", "Driving licence"],
          ["Carbon footprinting", "GIS skills", "Chartered status"]),

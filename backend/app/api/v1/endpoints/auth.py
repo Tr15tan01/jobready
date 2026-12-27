@@ -1,13 +1,15 @@
+import logging
 import secrets
 import uuid
 from typing import Annotated
 
-from fastapi import APIRouter, Cookie, Depends, HTTPException, Response, status
+from fastapi import APIRouter, Cookie, Depends, HTTPException, Request, Response, status
 from fastapi.responses import RedirectResponse
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import settings
+from app.core.rate_limit import client_ip, ip_key, limiter
 from app.db.session import get_db
 from app.models.user import User
 from app.schemas.auth import (
@@ -32,10 +34,12 @@ from app.services.auth.security import (
     hash_password,
     verify_password,
 )
+from app.services.auth.bot_protection import check_email_domain, check_honeypot, verify_captcha
 from app.services.auth.google_oauth import build_authorization_url, exchange_code_for_profile
 from app.services.email.base import send_password_reset_email, send_verification_email
 
 router = APIRouter()
+logger = logging.getLogger("jobready.auth")
 
 OAUTH_STATE_COOKIE = "jr_oauth_state"
 
@@ -44,6 +48,7 @@ def _user_out(user: User) -> UserOut:
     return UserOut(
         id=user.id, email=user.email, full_name=user.full_name, locale=user.locale,
         is_admin=user.is_admin, email_verified=user.email_verified_at is not None,
+        email_enabled=settings.email_enabled,
     )
 
 
@@ -55,7 +60,15 @@ def _issue_tokens(user: User) -> TokenResponse:
 
 
 @router.post("/register", response_model=TokenResponse, status_code=status.HTTP_201_CREATED)
-async def register(payload: RegisterRequest, db: Annotated[AsyncSession, Depends(get_db)]) -> TokenResponse:
+@limiter.limit(settings.RATE_LIMIT_REGISTER, key_func=ip_key)
+async def register(
+    request: Request, payload: RegisterRequest, db: Annotated[AsyncSession, Depends(get_db)],
+) -> TokenResponse:
+    # Cheapest checks first; the captcha costs a network round-trip.
+    check_honeypot(payload.website)
+    check_email_domain(payload.email)
+    await verify_captcha(payload.captcha_token, client_ip(request))
+
     existing = (await db.execute(select(User).where(User.email == payload.email))).scalar_one_or_none()
     if existing is not None:
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="An account with this email already exists")
@@ -67,14 +80,21 @@ async def register(payload: RegisterRequest, db: Annotated[AsyncSession, Depends
     await db.commit()
     await db.refresh(user)
 
-    verify_token = create_email_verification_token(user.id)
-    await send_verification_email(user.email, verify_token)
+    # The account exists by now: an email outage must not make sign-up look
+    # failed. The user can resend from Settings.
+    try:
+        await send_verification_email(user.email, create_email_verification_token(user.id))
+    except Exception:  # noqa: BLE001
+        logger.exception("Could not send the verification email")
 
     return _issue_tokens(user)
 
 
 @router.post("/login", response_model=TokenResponse)
-async def login(payload: LoginRequest, db: Annotated[AsyncSession, Depends(get_db)]) -> TokenResponse:
+@limiter.limit(settings.RATE_LIMIT_LOGIN, key_func=ip_key)
+async def login(
+    request: Request, payload: LoginRequest, db: Annotated[AsyncSession, Depends(get_db)],
+) -> TokenResponse:
     user = (await db.execute(select(User).where(User.email == payload.email))).scalar_one_or_none()
 
     # Constant-shape error whether the email doesn't exist or the
@@ -131,15 +151,21 @@ async def get_me(user: Annotated[User, Depends(get_current_user)]) -> UserOut:
 
 
 @router.post("/password-reset/request", status_code=status.HTTP_204_NO_CONTENT)
+@limiter.limit(settings.RATE_LIMIT_EMAIL, key_func=ip_key)
 async def request_password_reset(
-    payload: RequestPasswordResetRequest, db: Annotated[AsyncSession, Depends(get_db)],
+    request: Request, payload: RequestPasswordResetRequest, db: Annotated[AsyncSession, Depends(get_db)],
 ) -> None:
     user = (await db.execute(select(User).where(User.email == payload.email))).scalar_one_or_none()
     # Always return 204 whether or not the email exists — otherwise this
     # endpoint becomes an account-enumeration oracle.
     if user is not None and user.hashed_password is not None:
         token = create_password_reset_token(user.id, user.token_version)
-        await send_password_reset_email(user.email, token)
+        try:
+            await send_password_reset_email(user.email, token)
+        except Exception:  # noqa: BLE001
+            # Swallowed on purpose: an error here, but not for unknown
+            # addresses, would reveal which emails have accounts.
+            logger.exception("Could not send the password reset email")
 
 
 @router.post("/password-reset/confirm", status_code=status.HTTP_204_NO_CONTENT)
@@ -166,11 +192,20 @@ async def confirm_password_reset(
 
 
 @router.post("/verify-email/resend", status_code=status.HTTP_204_NO_CONTENT)
-async def resend_verification_email(user: Annotated[User, Depends(get_current_user)]) -> None:
+@limiter.limit(settings.RATE_LIMIT_EMAIL)
+async def resend_verification_email(request: Request, user: Annotated[User, Depends(get_current_user)]) -> None:
     if user.email_verified_at is not None:
         return
-    token = create_email_verification_token(user.id)
-    await send_verification_email(user.email, token)
+    unavailable = HTTPException(
+        status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail="We can't send email right now. Please try again later.",
+    )
+    if not settings.email_enabled and settings.ENVIRONMENT == "production":
+        raise unavailable
+    try:
+        await send_verification_email(user.email, create_email_verification_token(user.id))
+    except Exception as exc:  # noqa: BLE001
+        logger.exception("Could not send the verification email")
+        raise unavailable from exc
 
 
 @router.post("/verify-email/confirm", status_code=status.HTTP_204_NO_CONTENT)

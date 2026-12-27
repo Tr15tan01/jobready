@@ -86,6 +86,25 @@ The test suite uses `MockAIService` (see `app/services/ai/base.py`) —
 no real Gemini API calls are made during tests, per the project's testing
 requirements.
 
+The end-to-end tests in `tests/test_practice_flow.py` are skipped unless
+`TEST_DATABASE_URL` points at a throwaway Postgres. Never use a database whose
+data you want to keep.
+
+## Changing plan limits
+
+Defaults live in `app/core/config.py` and can be overridden per plan with
+`FREE_*`, `PREMIUM_*` and `PRO_*` variables. If an override gives a cheaper
+plan more than a dearer one, all three plans fall back to the default for that
+limit and a warning is logged at startup.
+
+The landing page shows prices from `frontend/src/lib/plans.json`. After
+changing a default, regenerate it from `backend/`, or
+`test_landing_page_pricing_matches_the_enforced_limits` fails:
+
+```bash
+python -c "import json; from app.api.v1.endpoints.usage import _plan_descriptions as d; open('../frontend/src/lib/plans.json','w',encoding='utf-8').write(json.dumps(d(),indent=2,ensure_ascii=False)+chr(10))"
+```
+
 ## Environment variables
 
 See `.env.example` — every value is documented there, including all

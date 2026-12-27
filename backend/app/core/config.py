@@ -6,11 +6,18 @@ feature flags) lives here and is driven by environment variables.
 No AI model name, plan limit, or provider choice should ever be
 hard-coded anywhere else in the codebase — import `settings` instead.
 """
+import logging
 from functools import lru_cache
 from typing import List
 
-from pydantic import Field
+from pydantic import Field, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
+
+
+PLAN_LIMIT_FEATURES = (
+    "RESUME_ANALYSES_MONTHLY", "JOB_MATCHES_MONTHLY", "INTERVIEW_SESSIONS_MONTHLY",
+    "SPEECH_PRACTICE_MONTHLY", "RESUME_GENERATIONS_MONTHLY", "LEARNING_PLANS_MONTHLY",
+)
 
 
 class Settings(BaseSettings):
@@ -60,7 +67,12 @@ class Settings(BaseSettings):
     # "log" (default) just logs the email content/link server-side, which
     # is enough to develop and test the full verification/reset flow
     # without a real SMTP/API key configured.
-    EMAIL_PROVIDER: str = "log"
+    # "resend" sends real email through https://resend.com over HTTPS (many
+    # hosts, including Render's free tier, block SMTP). EMAIL_FROM must be on
+    # a domain verified there, e.g. "JobReady <hello@yourdomain.com>".
+    EMAIL_PROVIDER: str = "log"  # log | resend
+    RESEND_API_KEY: str = ""
+    EMAIL_FROM: str = ""
 
     # ---- CORS ------------------------------------------------------------
     CORS_ORIGINS: str = "http://localhost:3000"
@@ -97,6 +109,9 @@ class Settings(BaseSettings):
     # Deeper reasoning for scoring answers — the one place a stronger
     # (pricier) model genuinely earns its cost.
     GEMINI_MODEL_EVALUATION: str = "gemini-3.8-flash"
+    # low | medium | high. The user is waiting while this runs: more thinking
+    # means slower feedback and a higher cost per answer.
+    GEMINI_EVALUATION_THINKING: str = "low"
     # Cheapest tier, used for simple rewrite/suggestion tasks.
     GEMINI_MODEL_FAST: str = "gemini-3.5-flash-lite"
     GEMINI_EMBEDDING_MODEL: str = "gemini-embedding-001"
@@ -136,30 +151,53 @@ class Settings(BaseSettings):
     # ---- Rate limiting --------------------------------------------------
     RATE_LIMIT_DEFAULT: str = "100/minute"
     RATE_LIMIT_AI: str = "20/minute"
+    # Per-IP limits on the unauthenticated auth endpoints — far tighter
+    # than the global default, since these are what bots hammer.
+    RATE_LIMIT_REGISTER: str = "5/hour;20/day"
+    RATE_LIMIT_LOGIN: str = "10/minute;50/hour"
+    RATE_LIMIT_EMAIL: str = "5/hour"  # password-reset / resend-verification
+
+    # How many reverse proxies sit in front of the API (Render/Railway/Fly
+    # = 1). The client IP is then taken that many entries from the RIGHT
+    # of X-Forwarded-For — the part our own proxies wrote, which a bot
+    # can't forge. 0 = use the socket peer address (local dev, direct).
+    # Getting this wrong means every visitor shares one rate-limit bucket.
+    TRUSTED_PROXY_COUNT: int = 0
+
+    # ---- Bot protection (registration) -----------------------------------
+    # Cloudflare Turnstile — free, invisible for most humans. Leave the
+    # secret blank to disable the check (local dev); set it in production.
+    # The matching site key goes in the frontend's NEXT_PUBLIC_TURNSTILE_SITE_KEY.
+    TURNSTILE_SECRET_KEY: str = ""
+    BLOCK_DISPOSABLE_EMAILS: bool = True
 
     # ---- Plan limits (central config, NOT hard-coded in components) -----
     # Chosen with the cost model in app/services/costs.py so that each paid
     # plan's WORST-CASE monthly AI cost stays <= ~70% of net revenue, at
     # Gemini's standard (post-Jan-2027) pricing. tests/test_plan_economics.py
     # fails the build if a change here breaks that guarantee.
+    #
+    # Free is a real trial (enough to see a readiness score), paid is for an
+    # active job search. A paid plan can never be stingier than a cheaper one:
+    # see _paid_plans_never_offer_less below.
     FREE_RESUME_ANALYSES_MONTHLY: int = 2
-    FREE_JOB_MATCHES_MONTHLY: int = 12
-    FREE_INTERVIEW_SESSIONS_MONTHLY: int = 6
-    FREE_SPEECH_PRACTICE_MONTHLY: int = 12
+    FREE_JOB_MATCHES_MONTHLY: int = 5
+    FREE_INTERVIEW_SESSIONS_MONTHLY: int = 3
+    FREE_SPEECH_PRACTICE_MONTHLY: int = 5
     FREE_RESUME_GENERATIONS_MONTHLY: int = 2
-    FREE_LEARNING_PLANS_MONTHLY: int = 3
+    FREE_LEARNING_PLANS_MONTHLY: int = 1
 
     PREMIUM_RESUME_ANALYSES_MONTHLY: int = 10
     PREMIUM_JOB_MATCHES_MONTHLY: int = 25
-    PREMIUM_INTERVIEW_SESSIONS_MONTHLY: int = 12
-    PREMIUM_SPEECH_PRACTICE_MONTHLY: int = 22
+    PREMIUM_INTERVIEW_SESSIONS_MONTHLY: int = 20
+    PREMIUM_SPEECH_PRACTICE_MONTHLY: int = 30
     PREMIUM_RESUME_GENERATIONS_MONTHLY: int = 8
     PREMIUM_LEARNING_PLANS_MONTHLY: int = 15
 
     PRO_RESUME_ANALYSES_MONTHLY: int = 25
     PRO_JOB_MATCHES_MONTHLY: int = 60
-    PRO_INTERVIEW_SESSIONS_MONTHLY: int = 25
-    PRO_SPEECH_PRACTICE_MONTHLY: int = 32
+    PRO_INTERVIEW_SESSIONS_MONTHLY: int = 40
+    PRO_SPEECH_PRACTICE_MONTHLY: int = 60
     PRO_RESUME_GENERATIONS_MONTHLY: int = 20
     PRO_LEARNING_PLANS_MONTHLY: int = 40
 
@@ -175,7 +213,7 @@ class Settings(BaseSettings):
     PREMIUM_MAX_SPEECH_ATTEMPTS: int = 5
     PRO_MAX_QUESTIONS_PER_SESSION: int = 10
     PRO_MAX_EVALUATIONS_PER_SESSION: int = 14
-    PRO_MAX_SPEECH_ATTEMPTS: int = 8
+    PRO_MAX_SPEECH_ATTEMPTS: int = 6
 
     # Speech Practice topic pool per mode (each mode's bank has 36).
     # Free draws from the first N, Premium from more, Pro from all.
@@ -197,6 +235,32 @@ class Settings(BaseSettings):
     # ---- i18n --------------------------------------------------------------
     SUPPORTED_LOCALES: str = "en,ka,es"
     DEFAULT_LOCALE: str = "en"
+
+    @model_validator(mode="after")
+    def _paid_plans_never_offer_less(self) -> "Settings":
+        """Ignore limit overrides that make a cheaper plan better than a
+        dearer one. This happened in production: FREE_*=100, set for local
+        testing, was copied to the server, so Free got 100 interviews and
+        Premium 12. Falls back to the defaults above and logs a warning. To
+        test without limits, give your own account the Pro plan in /admin."""
+        for feature in PLAN_LIMIT_FEATURES:
+            names = [f"{plan}_{feature}" for plan in ("FREE", "PREMIUM", "PRO")]
+            free, premium, pro = (getattr(self, n) for n in names)
+            if free <= premium <= pro:
+                continue
+            for n in names:
+                object.__setattr__(self, n, type(self).model_fields[n].default)
+            logging.getLogger("jobready.config").warning(
+                "Ignoring %s=%s/%s/%s (free/premium/pro): a cheaper plan must not offer more. Using defaults.",
+                feature, free, premium, pro,
+            )
+        return self
+
+    @property
+    def email_enabled(self) -> bool:
+        """False while emails only go to the server log, so the UI doesn't
+        promise a message that will never arrive."""
+        return self.EMAIL_PROVIDER == "resend" and bool(self.RESEND_API_KEY and self.EMAIL_FROM)
 
     @property
     def supported_locales_list(self) -> List[str]:

@@ -24,7 +24,7 @@ from app.schemas.resume import (
 from app.services.ai.base import get_ai_service
 from app.services.auth.jwt import get_current_user
 from app.services.parsing.resume_extractor import extract_text, read_and_validate_upload
-from app.services.usage import check_and_increment_usage
+from app.services.usage import ensure_within_limit, record_usage
 
 router = APIRouter()
 
@@ -50,7 +50,7 @@ async def upload_resume(
     db: Annotated[AsyncSession, Depends(get_db)],
 ) -> Resume:
     plan = user.subscription.plan if user.subscription else "free"
-    await check_and_increment_usage(db, user.id, plan, "resume_analysis")
+    await ensure_within_limit(db, user.id, plan, "resume_analysis")
 
     data, kind = await read_and_validate_upload(file)
     text = extract_text(data, kind)  # original bytes are discarded after this line (section 9)
@@ -80,6 +80,7 @@ async def upload_resume(
     )
     db.add(version)
     await db.commit()
+    await record_usage(db, user.id, "resume_analysis")
     await db.refresh(resume, attribute_names=["versions"])
     return resume
 
@@ -93,10 +94,10 @@ async def generate_resume(
     db: Annotated[AsyncSession, Depends(get_db)],
 ) -> Resume:
     """Builds a resume from questionnaire answers. Counted against its own
-    'resume_generation' allowance (2/month on Free), separate from
+    'resume_generation' allowance, separate from
     uploading and parsing an existing resume."""
     plan = user.subscription.plan if user.subscription else "free"
-    await check_and_increment_usage(db, user.id, plan, "resume_generation")
+    await ensure_within_limit(db, user.id, plan, "resume_generation")
 
     ai = get_ai_service()
     structured = await ai.generate_resume(db, user.id, payload.model_dump(mode="json"), user.locale)
@@ -116,6 +117,7 @@ async def generate_resume(
         template="minimal", content=structured.model_dump(mode="json"),
     ))
     await db.commit()
+    await record_usage(db, user.id, "resume_generation")
     await db.refresh(resume, attribute_names=["versions"])
     return resume
 

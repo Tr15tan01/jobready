@@ -11,8 +11,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import settings
-from app.models.progress import AIRequest  # noqa: F401  (kept for future cost-aware limiting)
-from app.models.user import UsageRecord
+from app.models.user import UsageRecord, User
 
 _LIMITS = {
     plan: {
@@ -57,30 +56,56 @@ def _current_period() -> date:
     return today.replace(day=1)
 
 
-async def check_and_increment_usage(db: AsyncSession, user_id: UUID, plan: str, feature: str) -> None:
-    limit = _LIMITS.get(plan, _LIMITS["free"]).get(feature)
-    if limit is None:
-        return  # feature not limited
+# How each allowance reads in a sentence: "You've used all 3 interviews...".
+_NOUNS = {
+    "resume_analysis": "resume analyses", "job_match": "job matches", "interview_session": "interviews",
+    "speech_practice": "speech sessions", "resume_generation": "AI-built resumes", "learning_plan": "learning plans",
+}
 
-    period = _current_period()
-    result = await db.execute(
+
+def plan_of(user: User) -> str:
+    return user.subscription.plan if user.subscription else "free"
+
+
+def is_paid(plan: str) -> bool:
+    return plan in ("premium", "pro")
+
+
+async def _get_record(db: AsyncSession, user_id: UUID, feature: str) -> UsageRecord | None:
+    return (await db.execute(
         select(UsageRecord).where(
             UsageRecord.user_id == user_id,
             UsageRecord.feature == feature,
-            UsageRecord.period == period,
+            UsageRecord.period == _current_period(),
         )
-    )
-    record = result.scalar_one_or_none()
-    current = record.count if record else 0
+    )).scalars().first()
 
-    if current >= limit:
+
+async def ensure_within_limit(db: AsyncSession, user_id: UUID, plan: str, feature: str) -> None:
+    """Refuses the request if this month's allowance is used up. Doesn't
+    charge anything: call record_usage() once the user has actually got what
+    they asked for, so a failed AI call never costs them a session."""
+    limit = _LIMITS.get(plan, _LIMITS["free"]).get(feature)
+    if limit is None:
+        return  # feature not limited
+    record = await _get_record(db, user_id, feature)
+    if (record.count if record else 0) >= limit:
+        next_step = {
+            "free": f"Upgrade to Premium for {_LIMITS['premium'][feature]} a month",
+            "premium": f"Upgrade to Pro for {_LIMITS['pro'][feature]} a month",
+        }.get(plan)
         raise HTTPException(
             status_code=status.HTTP_429_TOO_MANY_REQUESTS,
-            detail=f"Monthly limit reached for {feature} on the {plan} plan ({limit}/mo). Upgrade to continue.",
+            detail=f"You've reached this month's limit of {limit} {_NOUNS.get(feature, feature)} on the "
+                   f"{plan.title()} plan. " + (f"{next_step}, or come back on the 1st." if next_step else "It resets on the 1st."),
         )
 
+
+async def record_usage(db: AsyncSession, user_id: UUID, feature: str) -> None:
+    record = await _get_record(db, user_id, feature)
     if record:
-        record.count += 1
+        # Incremented in SQL so two requests at once both count.
+        record.count = UsageRecord.count + 1
     else:
-        db.add(UsageRecord(user_id=user_id, feature=feature, period=period, count=1))
+        db.add(UsageRecord(user_id=user_id, feature=feature, period=_current_period(), count=1))
     await db.commit()

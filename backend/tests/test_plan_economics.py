@@ -9,7 +9,8 @@ fails before the change can ship.
 """
 import pytest
 
-from app.core.config import settings
+from app.api.v1.endpoints.usage import _plan_descriptions
+from app.core.config import Settings, settings
 from app.services.costs import (
     FALLBACK_PRICING, estimate_cost, pricing_for, worst_case_monthly_cost, worst_case_session_cost,
 )
@@ -39,7 +40,7 @@ def test_paid_plan_worst_case_cost_stays_below_revenue(plan, price):
 def test_free_tier_has_the_requested_allowances():
     free = _LIMITS["free"]
     assert (free["resume_analysis"], free["job_match"], free["interview_session"],
-            free["speech_practice"]) == (2, 12, 6, 12)
+            free["speech_practice"]) == (2, 5, 3, 5)
 
 
 def test_free_tier_worst_case_is_bounded():
@@ -78,3 +79,39 @@ def test_cost_estimate_is_not_the_old_underreported_rate():
     """Regression: the old tracker used $0.075/$0.30 per 1M (Gemini 1.5-era),
     under-reporting 3.x Flash spend by ~10-25x."""
     assert estimate_cost("gemini-3.6-flash", 1_000_000, 1_000_000) >= 9.0
+
+
+def test_a_free_limit_above_premium_is_ignored():
+    """Regression: FREE_*=100 (local testing values) reached production, so
+    Free offered 100 interviews and Premium 12."""
+    s = Settings(_env_file=None, FREE_INTERVIEW_SESSIONS_MONTHLY=100)
+    assert s.FREE_INTERVIEW_SESSIONS_MONTHLY == 3
+    assert s.PREMIUM_INTERVIEW_SESSIONS_MONTHLY > s.FREE_INTERVIEW_SESSIONS_MONTHLY
+
+
+def test_a_sensible_override_still_works():
+    assert Settings(_env_file=None, FREE_INTERVIEW_SESSIONS_MONTHLY=4).FREE_INTERVIEW_SESSIONS_MONTHLY == 4
+
+
+def test_plan_copy_shows_the_enforced_numbers():
+    plans = _plan_descriptions()
+    for plan in ("free", "premium", "pro"):
+        text = " ".join(plans[plan]["features"])
+        assert f"{_LIMITS[plan]['interview_session']} interviews" in text
+        assert f"{_LIMITS[plan]['speech_practice']} speech sessions" in text
+
+
+def test_landing_page_pricing_matches_the_enforced_limits():
+    """The public pricing comes from a file in the frontend. To refresh it, see
+    "Changing plan limits" in the backend README."""
+    import json
+    from pathlib import Path
+
+    import pytest
+
+    from app.api.v1.endpoints.usage import _plan_descriptions
+
+    path = Path(__file__).resolve().parents[2] / "frontend/src/lib/plans.json"
+    if not path.exists():
+        pytest.skip("frontend not checked out")
+    assert json.loads(path.read_text(encoding="utf-8")) == _plan_descriptions()

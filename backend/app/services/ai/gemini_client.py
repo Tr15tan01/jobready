@@ -9,6 +9,7 @@ import hashlib
 import logging
 import json
 import time
+from functools import lru_cache
 from typing import Optional, Type, TypeVar
 from uuid import UUID
 
@@ -58,17 +59,25 @@ def _thinking_config(model: str, level: str) -> dict:
     return {}
 
 
+@lru_cache(maxsize=1)
+def _client():
+    """One client for the process, so calls reuse the HTTPS connection
+    instead of doing a fresh TLS handshake every time."""
+    from google import genai  # imported lazily so tests never require it
+    return genai.Client(api_key=settings.GEMINI_API_KEY)
+
+
 async def _call_gemini_raw(
     prompt: str, model: str, max_output_tokens: int, thinking: str = "low",
 ) -> tuple[str, int, int]:
     """Returns (text, input_tokens, output_tokens). Isolated so it's the
     only function that needs the real SDK/API key."""
-    from google import genai  # imported lazily so tests never require it
     from google.genai import errors as genai_errors
 
-    client = genai.Client(api_key=settings.GEMINI_API_KEY)
     try:
-        response = client.models.generate_content(
+        # .aio is essential: the plain client is synchronous and would freeze
+        # the whole server, for every user, until the model replied.
+        response = await _client().aio.models.generate_content(
             model=model,
             contents=prompt,
             config={

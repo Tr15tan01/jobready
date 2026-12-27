@@ -118,7 +118,8 @@ def build_activity(
     ]
 
     # ---- Streaks and totals (whole history passed in) ---------------------
-    active_days = {s.at.date() for s in sessions} | {a.at.date() for a in answers}
+    # Only days with an answer: the same rule the calendar and chart draw by.
+    active_days = {a.at.date() for a in answers}
     current, longest = compute_streaks(active_days, today)
     scored = [a for a in answers if a.score is not None]
     totals = {
@@ -239,7 +240,7 @@ def build_insights(
     # Streak.
     if current_streak >= 2:
         msg = f"You're on a {current_streak}-day streak"
-        msg += " — practise today to keep it going." if not practised_today else ". Nice consistency!"
+        msg += " — practice today to keep it going." if not practised_today else ". Nice consistency!"
         out.append({"tone": "positive", "text": msg})
     elif longest_streak >= 3:
         out.append({"tone": "tip", "text": f"Your best streak is {longest_streak} days. Short daily sessions beat occasional long ones."})
@@ -276,8 +277,16 @@ def build_insights(
     # Favourite day.
     if sum(weekday_counts) >= 5:
         top = max(range(7), key=lambda i: weekday_counts[i])
-        out.append({"tone": "neutral", "text": f"You practise most on {WEEKDAYS[top]}s."})
+        out.append({"tone": "neutral", "text": f"You practice most on {WEEKDAYS[top]}s."})
+
+    # With only a few answers there's no trend yet, but there's still
+    # something true to say.
+    if scored and len(scored) < 6:
+        best = max(scored, key=lambda a: a.score)
+        out.append({"tone": "neutral", "text": f"Your best answer so far scored {best.score:g}/10, in {type_label(best.session_type, best.mode)}."})
+        left = 6 - len(scored)
+        out.append({"tone": "tip", "text": f"{left} more scored answer{'s' if left != 1 else ''} and you'll see how your scores are trending."})
 
     if not out:
-        out.append({"tone": "neutral", "text": "Complete a few more practice answers to unlock personalised insights."})
+        out.append({"tone": "neutral", "text": "Complete a few more practice answers to unlock personalized insights."})
     return out[:6]
