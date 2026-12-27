@@ -17,6 +17,6 @@ export function LegalPage({ title, children }: { title: string; children: React.
 }
 
 /** "email us at …" once an address is configured, otherwise the fallback. */
-export function Contact({ fallback }: { fallback: string }) {
+export function Contact({ fallback = "" }: { fallback?: string }) {
   return CONTACT_EMAIL ? <>email us at <a href={`mailto:${CONTACT_EMAIL}`}>{CONTACT_EMAIL}</a></> : <>{fallback}</>;
 }

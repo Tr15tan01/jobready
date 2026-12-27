@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { Contact, LegalPage } from "@/components/legal-page";
-import { LEGAL_COUNTRY, OPERATOR, SITE_NAME } from "@/lib/site";
+import { CONTACT_EMAIL, LEGAL_COUNTRY, OPERATOR, SITE_NAME } from "@/lib/site";
 
 export const metadata = {
   title: "Terms of service",
@@ -68,9 +68,9 @@ export default function TermsPage() {
         </>
       )}
 
-      <h2>Changes and contact</h2>
+      <h2>Changes{CONTACT_EMAIL && " and contact"}</h2>
       <p>
-        If we change these terms, we&apos;ll update the date above. For questions, <Contact fallback="contact us through the site" />.
+        If we change these terms, we&apos;ll update the date above.{CONTACT_EMAIL && <> For questions, <Contact />.</>}
       </p>
     </LegalPage>
   );

@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { Contact, LegalPage } from "@/components/legal-page";
-import { OPERATOR, SITE_NAME } from "@/lib/site";
+import { CONTACT_EMAIL, OPERATOR, SITE_NAME } from "@/lib/site";
 
 export const metadata = {
   title: "Privacy policy",
@@ -68,7 +68,7 @@ export default function PrivacyPage() {
       <p>
         You can delete a resume on the Resume page. Depending on where you live, you may also have the
         right to correct your data, object to how it&apos;s used, or complain to your data protection
-        authority. For anything Settings doesn&apos;t cover, <Contact fallback="contact us through the site" />.
+        authority.{CONTACT_EMAIL && <> For anything Settings doesn&apos;t cover, <Contact />.</>}
       </p>
 
       <h2>AI feedback</h2>

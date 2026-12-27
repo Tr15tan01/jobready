@@ -109,7 +109,7 @@ export function DeliveryReport({
           <>
             {visual && <LockedRow icon={Eye} label="Eye contact" desc="How much of the time you were looking toward the camera." />}
             {visual && <LockedRow icon={Move} label="Head movement" desc="Whether you stayed composed or moved a lot while speaking." />}
-            {speech && <LockedRow icon={MessageSquareWarning} label="Filler words" desc="How often you said \u201cum\u201d, \u201cuh\u201d or \u201clike\u201d." />}
+            {speech && <LockedRow icon={MessageSquareWarning} label="Filler words" desc="How often you said “um”, “uh” or “like”." />}
             {visual && <LockedRow icon={ListChecks} label="Observations" desc="Specific notes on framing, gaze and movement." />}
           </>
         )}

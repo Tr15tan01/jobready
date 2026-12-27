@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import { Dumbbell, MessageCircleQuestion, ThumbsUp, TriangleAlert } from "lucide-react";
 import { useAuth } from "@/lib/auth-context";
 import { API_URL } from "@/lib/api-client";
-import { ClaimResult, EvaluationFeedback, LockedNote, ScoreBars, type ClaimCheck, type Evaluation } from "@/components/evaluation-feedback";
+import { ClaimResult, EvaluationFeedback, LockedNote, ScoreBars, type ClaimCheck, type Evaluation, normalizeEvaluation } from "@/components/evaluation-feedback";
 import { LoadingPanel } from "@/components/ui/spinner";
 
 type Weakness = { title: string; detail: string; score: number | null };
@@ -21,6 +21,19 @@ export type Report = {
   next_exercise: string | null; criteria: Weakness[]; locked: string[];
   claims: (ClaimCheck & { number: number; checks_number: number | null })[];
 };
+
+/** Same reason as normalizeEvaluation: never crash on a missing list. */
+function normalizeReport(raw: Report): Report {
+  return {
+    ...raw,
+    strengths: raw.strengths ?? [], weaknesses: raw.weaknesses ?? [], criteria: raw.criteria ?? [],
+    claims: raw.claims ?? [], locked: raw.locked ?? [], locked_weaknesses: raw.locked_weaknesses ?? 0,
+    questions: (raw.questions ?? []).map((q) => ({
+      ...q,
+      attempts: (q.attempts ?? []).map((a) => ({ ...a, evaluation: a.evaluation ? normalizeEvaluation(a.evaluation) : null })),
+    })),
+  };
+}
 
 const card = "rounded-2xl border border-slate-200 bg-white p-4 sm:p-5 dark:border-slate-800 dark:bg-slate-900";
 const heading = "flex items-center gap-2 text-sm font-semibold text-slate-900 dark:text-white";
@@ -41,11 +54,11 @@ export function SessionReport({ sessionId, onLoaded }: { sessionId: string; onLo
           setFailed(r.status === 404 ? "This session doesn't exist, or you deleted it." : "Couldn't load this report. Please refresh the page.");
           return;
         }
-        const data: Report = await r.json();
+        const data = normalizeReport(await r.json());
         setReport(data);
         onLoaded?.(data);
       })
-      .catch(() => { if (!stale) setFailed("Couldn't reach the server. Check your connection and refresh the page."); });
+      .catch(() => { if (!stale) setFailed("Couldn't load this report. Check your connection and refresh the page."); });
     return () => { stale = true; };
     // onLoaded is a notification, not an input: refetching for it would loop.
     // eslint-disable-next-line react-hooks/exhaustive-deps

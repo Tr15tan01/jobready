@@ -4,13 +4,14 @@ import { useAuth } from "@/lib/auth-context";
 import { useCallback, useEffect, useState, useRef } from "react";
 import { VoiceRecorder, type RecorderPhase } from "@/components/voice-recorder";
 import { CameraCoach, type VisualMetrics } from "@/components/camera-coach";
-import { EvaluationFeedback, type Evaluation } from "@/components/evaluation-feedback";
+import { EvaluationFeedback, normalizeEvaluation, type Evaluation } from "@/components/evaluation-feedback";
 import { Allowance } from "@/components/allowance";
 import { SessionReport } from "@/components/session-report";
 import { DeliveryReport, type SpeechMetrics } from "@/components/delivery-report";
 import { AnswerModeSelector, type AnswerMode } from "@/components/ui/answer-mode-selector";
 import { ModeCards, TONES, type ModeOption } from "@/components/ui/mode-cards";
-import { SessionHeader, SessionSummary } from "@/components/practice-session-ui";
+import { ErrorBoundary } from "@/components/error-boundary";
+import { AnswerKept, SessionHeader, SessionSummary } from "@/components/practice-session-ui";
 import { Users, Brain, Handshake, MessageCircle, Target, BookMarked } from "lucide-react";
 import Link from "next/link";
 import { LoadingButton, LoadingPanel, Spinner } from "@/components/ui/spinner";
@@ -55,6 +56,10 @@ export function InterviewPractice({ onStage }: { onStage?: (active: boolean, mod
   const [questionCount, setQuestionCount] = useState(0);
   const [answerText, setAnswerText] = useState("");
   const [answerId, setAnswerId] = useState<string | null>(null);
+  // What was said in a recorded answer, so it can be shown if scoring fails.
+  const [spokenText, setSpokenText] = useState("");
+  // The answer is saved but has no feedback. `retryable` is false at a limit.
+  const [failed, setFailed] = useState<{ retryable: boolean } | null>(null);
   const [evaluation, setEvaluation] = useState<Evaluation | null>(null);
   // The attempt being improved on, kept on screen during "One more try".
   const [previous, setPrevious] = useState<Evaluation | null>(null);
@@ -116,6 +121,8 @@ export function InterviewPractice({ onStage }: { onStage?: (active: boolean, mod
     setLastVisual(null);
     setLastSpeech(null);
     setEvaluation(null);
+    setSpokenText("");
+    setFailed(null);
   }
 
   function resetSession() {
@@ -180,6 +187,7 @@ export function InterviewPractice({ onStage }: { onStage?: (active: boolean, mod
   async function evaluateAnswer(id: string, controller = newController()) {
     if (!sessionId) return;
     setScoring(true);
+    setFailed(null);
     try {
       const res = await fetch(`${API_URL}/api/v1/interviews/${sessionId}/evaluate`, {
         method: "POST",
@@ -188,18 +196,19 @@ export function InterviewPractice({ onStage }: { onStage?: (active: boolean, mod
         signal: controller.signal,
       });
       if (res.ok) {
-        const ev: Evaluation = await res.json();
+        const ev = normalizeEvaluation(await res.json());
+        setNotice(null);
         setEvaluation(ev);
         setPrevious(null);
         setScores((s) => [...s, ev.score]);
       } else {
         await failWith(res);
-        resetAnswer();
+        setFailed({ retryable: res.status !== 409 && !(res.status === 429 && scores.length === 0) });
       }
     } catch (e) {
       if (!isAbort(e)) {
-        setNotice("Couldn't reach the server. Check your connection and try again.");
-        resetAnswer();
+        setNotice("Something went wrong while scoring. Check your connection and try again.");
+        setFailed({ retryable: true });
       }
     } finally {
       if (abortRef.current === controller) setScoring(false);
@@ -232,6 +241,14 @@ export function InterviewPractice({ onStage }: { onStage?: (active: boolean, mod
     abortRef.current = null;
     setScoring(false);
     resetAnswer();
+  }
+
+  /** Asks for the feedback of the saved answer again. It isn't sent twice. */
+  function tryScoringAgain() {
+    if (!answerId) return;
+    setEvaluation(null);
+    setNotice(null);
+    evaluateAnswer(answerId);
   }
 
   /** Another go at the same question. Written answers stay in the box to edit. */
@@ -373,7 +390,7 @@ export function InterviewPractice({ onStage }: { onStage?: (active: boolean, mod
               <BookMarked size={15} aria-hidden="true" /> Interview answer guide
             </Link>
           </div>
-          <p className="mt-3"><Allowance feature="interview_session" noun="interviews" note="An interview counts once it starts." /></p>
+          <p className="mt-3"><Allowance feature="interview_session" noun="interviews" note="An interview counts once your first answer is scored." /></p>
         </div>
       </div>
     );
@@ -400,7 +417,15 @@ export function InterviewPractice({ onStage }: { onStage?: (active: boolean, mod
             { href: "/dashboard/history", label: "Past sessions" },
           ]}
         />
-        {scores.length > 0 && <SessionReport sessionId={sessionId} />}
+        {scores.length > 0 && (
+          <ErrorBoundary fallback={
+            <p role="alert" className="rounded-xl border border-slate-200 p-4 text-sm text-slate-600 dark:border-slate-800 dark:text-slate-300">
+              Your report couldn&apos;t be shown here. Your answers are saved in Past sessions.
+            </p>
+          }>
+            <SessionReport sessionId={sessionId} />
+          </ErrorBoundary>
+        )}
         {starting && <p className="flex items-center gap-2 text-sm text-slate-500"><Spinner /> Preparing your first question...</p>}
       </div>
     );
@@ -436,6 +461,14 @@ export function InterviewPractice({ onStage }: { onStage?: (active: boolean, mod
         <LoadingPanel label="Preparing your next question..." onCancel={cancelNext} cancelLabel="Cancel" />
       ) : scoring ? (
         <LoadingPanel label="Analyzing your answer..." onCancel={cancelScoring} cancelLabel="Cancel and answer again" />
+      ) : failed ? (
+        <AnswerKept
+          transcript={spokenText || answerText}
+          spoken={answerMode !== "text"}
+          onRetry={failed.retryable ? tryScoringAgain : undefined}
+          onRedo={resetAnswer}
+          onFinish={scores.length > 0 ? finish : undefined}
+        />
       ) : !evaluation ? (
         <div className="rounded-xl border border-slate-100 p-4 dark:border-slate-800 dark:bg-slate-900">
           {answerMode === "video" && (
@@ -456,6 +489,7 @@ export function InterviewPractice({ onStage }: { onStage?: (active: boolean, mod
               onResult={async (result) => {
                 setLastSpeech({ words_per_minute: result.words_per_minute, filler_word_count: result.filler_word_count });
                 setAnswerId(result.answer_id);
+                setSpokenText(result.transcript);
                 await submitMetrics(result.answer_id);
                 evaluateAnswer(result.answer_id);
               }}
@@ -480,8 +514,14 @@ export function InterviewPractice({ onStage }: { onStage?: (active: boolean, mod
       ) : (
         <div className="animate-fade-in rounded-xl border border-slate-100 p-4 sm:p-6 dark:border-slate-800 dark:bg-slate-900">
           <p className="mb-3 text-2xl sm:text-3xl font-semibold text-slate-900 dark:text-slate-50">{evaluation.score}/10</p>
-          <EvaluationFeedback evaluation={evaluation} />
-          <DeliveryReport visual={lastVisual} speech={lastSpeech} plan={plan} />
+          <ErrorBoundary key={answerId} fallback={
+            <p role="alert" className="rounded-lg bg-amber-50 p-3 text-sm text-amber-900 dark:bg-amber-950/40 dark:text-amber-200">
+              This feedback couldn&apos;t be shown, but it&apos;s saved. Finish the session to read it in your report.
+            </p>
+          }>
+            <EvaluationFeedback evaluation={evaluation} />
+            <DeliveryReport visual={lastVisual} speech={lastSpeech} plan={plan} />
+          </ErrorBoundary>
 
           <div className="mt-4 flex flex-col gap-2 sm:flex-row sm:flex-wrap">
             <button

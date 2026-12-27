@@ -14,6 +14,11 @@ type VoiceResult = {
   filler_word_count: number | null;
 };
 
+/** Safari records MP4, most other browsers WebM. */
+function recordingType(): string | undefined {
+  return ["audio/webm", "audio/mp4"].find((t) => MediaRecorder.isTypeSupported(t));
+}
+
 function formatTime(s: number) {
   return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
 }
@@ -42,7 +47,7 @@ export function VoiceRecorder({
   cancelLabel?: string;
 }) {
   const [phase, setPhaseState] = useState<RecorderPhase>("idle");
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<{ text: string; permission?: boolean } | null>(null);
   const [seconds, setSeconds] = useState(0);
 
   const recorderRef = useRef<MediaRecorder | null>(null);
@@ -52,6 +57,9 @@ export function VoiceRecorder({
   const timerRef = useRef<ReturnType<typeof setInterval> | null>(null);
   // Set by Cancel so the stop handler discards instead of uploading.
   const cancelledRef = useRef(false);
+  // The last recording, kept in memory until it arrives, so a failed upload
+  // can be sent again without speaking again.
+  const [unsent, setUnsent] = useState<{ blob: Blob; duration: number } | null>(null);
   // Aborts an in-flight upload/transcription when the user cancels it.
   const uploadRef = useRef<AbortController | null>(null);
 
@@ -72,11 +80,19 @@ export function VoiceRecorder({
 
   async function start() {
     setError(null);
+    setUnsent(null);
     cancelledRef.current = false;
+    let stream: MediaStream;
     try {
-      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+    } catch {
+      setError({ text: "Microphone access was blocked. Allow it in your browser settings, then try again.", permission: true });
+      return;
+    }
+    try {
       streamRef.current = stream;
-      const recorder = new MediaRecorder(stream, { mimeType: "audio/webm" });
+      const mimeType = recordingType();
+      const recorder = new MediaRecorder(stream, mimeType ? { mimeType } : undefined);
       chunksRef.current = [];
       recorder.ondataavailable = (e) => {
         if (e.data.size > 0) chunksRef.current.push(e.data);
@@ -89,7 +105,8 @@ export function VoiceRecorder({
       timerRef.current = setInterval(() => setSeconds((s) => s + 1), 1000);
       setPhase("recording");
     } catch {
-      setError("Microphone access was blocked. Allow it in your browser settings, then try again.");
+      releaseMic();
+      setError({ text: "This browser can't record audio. Try an up-to-date Chrome, Edge, Firefox or Safari, or answer in writing." });
     }
   }
 
@@ -112,7 +129,9 @@ export function VoiceRecorder({
   }
 
   async function handleStop() {
-    const blob = new Blob(chunksRef.current, { type: "audio/webm" });
+    // Without the ";codecs=..." part, which the server doesn't expect.
+    const type = (recorderRef.current?.mimeType || "audio/webm").split(";")[0];
+    const blob = new Blob(chunksRef.current, { type });
     chunksRef.current = [];
 
     if (cancelledRef.current) {
@@ -121,10 +140,14 @@ export function VoiceRecorder({
       return;
     }
 
+    await upload(blob, Math.round((Date.now() - startRef.current) / 1000));
+  }
+
+  async function upload(blob: Blob, duration: number) {
+    setError(null);
     setPhase("transcribing");
-    const duration = Math.round((Date.now() - startRef.current) / 1000);
     const form = new FormData();
-    form.append("audio", blob, "answer.webm");
+    form.append("audio", blob, blob.type.includes("mp4") ? "answer.mp4" : "answer.webm");
 
     const controller = new AbortController();
     uploadRef.current = controller;
@@ -141,16 +164,20 @@ export function VoiceRecorder({
       if (controller.signal.aborted) return;
       if (!res.ok) {
         const body = await res.json().catch(() => ({}));
-        setError(body.detail ?? "We couldn't transcribe that. Please try again.");
+        setError({ text: typeof body.detail === "string" ? body.detail : "We couldn't transcribe that. Please try again." });
+        // Sending the same recording again only helps if the server had a problem.
+        setUnsent(res.status >= 500 || res.status === 429 ? { blob, duration } : null);
         setPhase("idle");
         return;
       }
       const result = await res.json();
       if (controller.signal.aborted) return;
+      setUnsent(null);
       onResult(result);
     } catch {
       if (controller.signal.aborted) return; // cancelled on purpose
-      setError("Couldn't reach the server. Check your connection and try again.");
+      setError({ text: "Couldn't reach the server. Your recording is still here." });
+      setUnsent({ blob, duration });
       setPhase("idle");
     } finally {
       if (uploadRef.current === controller) uploadRef.current = null;
@@ -201,7 +228,7 @@ export function VoiceRecorder({
 
       <div className="text-center">
         {phase === "idle" ? (
-          <p className="font-medium text-slate-900 dark:text-slate-100">Tap to start recording</p>
+          <p className="font-medium text-slate-900 dark:text-slate-100">{unsent ? "Or tap to record again" : "Tap to start recording"}</p>
         ) : (
           <>
             <p className="flex items-center justify-center gap-2 font-mono text-lg font-semibold text-rose-600">
@@ -233,10 +260,19 @@ export function VoiceRecorder({
       )}
 
       {error && (
-        <p className="max-w-sm rounded-lg bg-red-50 p-3 text-center text-sm text-red-700 dark:bg-red-950/40 dark:text-red-300">
-          {error}{" "}
-          <a href="/help/permissions" className="font-medium underline">How to allow access</a>
-        </p>
+        <div role="alert" className="max-w-sm rounded-lg bg-red-50 p-3 text-center text-sm text-red-700 dark:bg-red-950/40 dark:text-red-300">
+          {error.text}{" "}
+          {error.permission && <a href="/help/permissions" className="font-medium underline">How to allow access</a>}
+          {unsent && phase === "idle" && (
+            <button
+              type="button"
+              onClick={() => upload(unsent.blob, unsent.duration)}
+              className="mx-auto mt-2 flex min-h-10 items-center rounded-lg bg-indigo-600 px-4 font-semibold text-white hover:bg-indigo-700"
+            >
+              Send it again
+            </button>
+          )}
+        </div>
       )}
     </div>
   );

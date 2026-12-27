@@ -174,3 +174,36 @@ export function SessionSummary({
     </section>
   );
 }
+
+/**
+ * Shown when an answer couldn't be scored, or its feedback couldn't be shown:
+ * the answer stays on screen, and trying again doesn't mean saying it again.
+ */
+export function AnswerKept({ transcript, spoken, onRetry, onRedo, onFinish }: {
+  transcript: string;
+  spoken: boolean;
+  /** Left out when trying again can't help, e.g. a limit was reached. */
+  onRetry?: () => void;
+  onRedo: () => void;
+  onFinish?: () => void;
+}) {
+  const plain = "inline-flex min-h-10 items-center justify-center rounded-lg border border-slate-200 px-4 text-sm font-medium hover:bg-slate-50 dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-800";
+  return (
+    <div className="animate-fade-in rounded-xl border border-slate-200 p-4 sm:p-6 dark:border-slate-800 dark:bg-slate-900">
+      <p className="font-medium text-slate-900 dark:text-white">Your answer is safe</p>
+      <p className="mt-0.5 text-sm text-slate-600 dark:text-slate-300">
+        {onRetry ? "We couldn't show feedback for it just now. Try again: you don't have to answer again." : "It can't be scored in this session."}
+      </p>
+      <blockquote className="my-3 max-h-60 overflow-y-auto whitespace-pre-line border-l-2 border-slate-200 pl-3 text-sm text-slate-700 dark:border-slate-700 dark:text-slate-300">{transcript}</blockquote>
+      <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap">
+        {onRetry && (
+          <button type="button" onClick={onRetry} className="inline-flex min-h-10 items-center justify-center rounded-lg bg-indigo-600 px-4 text-sm font-semibold text-white hover:bg-indigo-700">
+            Try again
+          </button>
+        )}
+        <button type="button" onClick={onRedo} className={plain}>{spoken ? "Record again" : "Edit my answer"}</button>
+        {onFinish && <button type="button" onClick={onFinish} className={plain}>Finish session</button>}
+      </div>
+    </div>
+  );
+}

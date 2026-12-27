@@ -29,6 +29,30 @@ export type Evaluation = {
   locked: string[];
 };
 
+/**
+ * Fills in whatever the server left out. The site and the API are deployed
+ * separately, so an older API may not send the newer fields yet, and one
+ * missing list must never take the whole page down. Throws only if there is no
+ * score, which callers treat as "couldn't score it".
+ */
+export function normalizeEvaluation(raw: unknown): Evaluation {
+  const e = (raw ?? {}) as Partial<Evaluation>;
+  if (typeof e.score !== "number") throw new Error("Evaluation without a score");
+  const list = (v: unknown): string[] => (Array.isArray(v) ? v.filter((x) => typeof x === "string") : []);
+  return {
+    score: e.score,
+    strengths: list(e.strengths),
+    improvements: list(e.improvements),
+    missing_points: list(e.missing_points),
+    suggested_answer: e.suggested_answer ?? null,
+    practice_focus: e.practice_focus ?? null,
+    language_notes: list(e.language_notes),
+    criteria_breakdown: e.criteria_breakdown ?? null,
+    claim_check: e.claim_check ?? null,
+    locked: list(e.locked),
+  };
+}
+
 const LOCKED_LABEL: Record<string, string> = {
   claim_check: "Why your claim did or didn't hold up, and how to prepare for it",
   suggested_answer: "A stronger version, built only from what you said",
