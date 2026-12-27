@@ -93,7 +93,7 @@ export function PracticeTips({ set, mode }: { set: TipSet; mode?: string | null 
 /** What-you'll-get panel, so a first-time user knows what the session measures. */
 export function WhatWeMeasure({ items }: { items: { color: string; label: string; desc: string }[] }) {
   return (
-    <div className="rounded-2xl border border-slate-100 p-5 dark:border-slate-800 dark:bg-slate-900">
+    <div className="rounded-2xl border border-slate-200 bg-white p-5 dark:border-slate-800 dark:bg-slate-900">
       <p className="mb-3 text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">
         What you&apos;ll get <span className="font-medium normal-case tracking-normal text-emerald-600 dark:text-emerald-400">· on every plan</span>
       </p>

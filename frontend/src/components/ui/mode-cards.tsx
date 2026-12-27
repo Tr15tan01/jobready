@@ -37,7 +37,7 @@ export function ModeCards({
   return (
     <div>
       <p className="mb-2 text-sm font-medium text-slate-700 dark:text-slate-300">{label}</p>
-      <div role="radiogroup" aria-label={label} className="animate-stagger grid grid-cols-[repeat(auto-fit,minmax(9.5rem,1fr))] gap-2.5">
+      <div role="radiogroup" aria-label={label} className={`animate-stagger grid grid-cols-[repeat(auto-fit,minmax(9.5rem,1fr))] gap-2.5 ${options.length === 6 ? "sm:grid-cols-3" : ""}`}>
         {options.map(({ value: v, label: l, description, icon: Icon, tone }) => {
           const active = value === v;
           return (

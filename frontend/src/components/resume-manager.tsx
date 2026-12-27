@@ -203,7 +203,7 @@ export function ResumeManager({ locale }: { locale: Locale }) {
         {resumes.map((resume) => {
           const primaryVersion = resume.versions[0];
           return (
-            <div key={resume.id} className="rounded-xl border border-slate-100 p-5 dark:border-slate-800 dark:bg-slate-900">
+            <div key={resume.id} className="rounded-xl border border-slate-200 bg-white p-5 dark:border-slate-800 dark:bg-slate-900">
               <div className="mb-3 flex items-center justify-between">
                 <div>
                   <h3 className="font-medium text-slate-900 dark:text-slate-50">{resume.title}</h3>

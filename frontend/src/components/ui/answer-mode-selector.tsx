@@ -17,8 +17,8 @@ const MODES: {
     label: "Written",
     hint: "Type your answer. No microphone or camera needed.",
     icon: <Type size={18} />,
-    active: "border-slate-900 bg-slate-900 text-white dark:border-white dark:bg-white dark:text-slate-900",
-    idle: "border-slate-200 text-slate-700 hover:border-slate-400 dark:border-slate-700 dark:text-slate-300",
+    active: "border-indigo-600 bg-indigo-600 text-white",
+    idle: "border-slate-200 text-slate-700 hover:border-indigo-400 dark:border-slate-700 dark:text-slate-300",
   },
   {
     value: "voice",
@@ -84,7 +84,7 @@ export function AnswerModeSelector({
         })}
       </div>
       {selected && (
-        <p aria-live="polite" className="mt-2 min-h-[4.5em] text-xs leading-relaxed text-slate-500 dark:text-slate-400">
+        <p aria-live="polite" className="mt-2 min-h-[4.5em] text-xs sm:min-h-0 leading-relaxed text-slate-500 dark:text-slate-400">
           {selected.hint}
         </p>
       )}

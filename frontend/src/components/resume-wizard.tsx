@@ -103,7 +103,7 @@ export function ResumeWizard({ onCreated, onCancel }: { onCreated: () => void; o
   }
 
   return (
-    <div className="rounded-2xl border border-slate-100 bg-white p-5 shadow-sm sm:p-6 dark:border-slate-800 dark:bg-slate-900">
+    <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6 dark:border-slate-800 dark:bg-slate-900">
       {/* Stepper */}
       <ol className="mb-6 flex items-center gap-1.5 sm:gap-2">
         {STEPS.map((name, i) => (
@@ -169,7 +169,7 @@ export function ResumeWizard({ onCreated, onCancel }: { onCreated: () => void; o
             the AI tidies phrasing but won&apos;t invent results.
           </p>
           {experience.map((exp, i) => (
-            <div key={i} className="space-y-3 rounded-xl border border-slate-100 p-4 dark:border-slate-800">
+            <div key={i} className="space-y-3 rounded-xl border border-slate-200 p-4 dark:border-slate-800">
               <div className="grid gap-3 sm:grid-cols-2">
                 <div>
                   <label className={label}>Job title</label>
@@ -212,7 +212,7 @@ export function ResumeWizard({ onCreated, onCancel }: { onCreated: () => void; o
       {step === 2 && (
         <div className="space-y-4">
           {education.map((ed, i) => (
-            <div key={i} className="grid gap-3 rounded-xl border border-slate-100 p-4 sm:grid-cols-2 dark:border-slate-800">
+            <div key={i} className="grid gap-3 rounded-xl border border-slate-200 p-4 sm:grid-cols-2 dark:border-slate-800">
               <div>
                 <label className={label}>Institution</label>
                 <input className={input} value={ed.institution} onChange={(e) => setEducation(education.map((x, j) => j === i ? { ...x, institution: e.target.value } : x))} />
@@ -296,7 +296,7 @@ export function ResumeWizard({ onCreated, onCancel }: { onCreated: () => void; o
             Continue
           </LoadingButton>
         ) : (
-          <LoadingButton onClick={submit} loading={submitting} loadingText="Writing your resume..." variant="accent">
+          <LoadingButton onClick={submit} loading={submitting} loadingText="Writing your resume...">
             Generate resume
           </LoadingButton>
         )}

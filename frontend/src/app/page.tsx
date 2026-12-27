@@ -16,8 +16,8 @@ const FEATURES = [
   { icon: FileText, title: "Resume, done right", body: "Build one by answering a few questions, or upload yours. AI polishes wording — it never invents experience.", tone: "bg-emerald-600" },
   { icon: Target, title: "Transparent job matching", body: "See exactly why you match: required skills, experience and responsibilities, each scored and explained.", tone: "bg-amber-500" },
   { icon: MessageSquare, title: "Realistic interviews", body: "Questions one at a time, tailored to your role. Control questions test your claims, so your stories hold up when it counts.", tone: "bg-indigo-600" },
-  { icon: Mic, title: "Speech coaching", body: "Pace and clarity, plus filler words on paid plans — language-aware, and never penalizing an accent.", tone: "bg-rose-600" },
-  { icon: Video, title: "Private video coaching", body: "See if you stay in frame, plus eye contact and movement on paid plans. Analyzed on your own device, never uploaded.", tone: "bg-violet-600" },
+  { icon: Mic, title: "Speech coaching", body: "Pace and clarity, plus pauses, voice energy and filler words on paid plans — language-aware, and never penalizing an accent.", tone: "bg-rose-600" },
+  { icon: Video, title: "Private video coaching", body: "See if you stay in frame, plus eye tracking and expression on paid plans. Analyzed on your own device, never uploaded.", tone: "bg-violet-600" },
   { icon: TrendingUp, title: "Progress you can see", body: "Scores across sessions, recurring weak spots, and a day-by-day plan to fix them.", tone: "bg-sky-600" },
 ];
 

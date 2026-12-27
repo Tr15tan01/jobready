@@ -198,7 +198,7 @@ export default function DashboardPage() {
         {loading ? (
           <div className="animate-stagger grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
             {[0, 1, 2, 3].map((i) => (
-              <div key={i} className="rounded-xl border border-slate-100 bg-white p-5 dark:border-slate-800 dark:bg-slate-900">
+              <div key={i} className="rounded-xl border border-slate-200 bg-white p-5 dark:border-slate-800 dark:bg-slate-900">
                 <Skeleton className="h-3 w-24" /><Skeleton className="mt-3 h-7 w-16" />
               </div>
             ))}

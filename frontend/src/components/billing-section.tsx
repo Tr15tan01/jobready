@@ -72,7 +72,7 @@ export function BillingSection({ plans, currentPlan }: { plans: Plan[]; currentP
   const note = "mb-4 rounded-lg p-3 text-sm";
 
   return (
-    <section id="plans" className="scroll-mt-24 rounded-xl border border-slate-100 p-6 dark:border-slate-800 dark:bg-slate-900">
+    <section id="plans" className="scroll-mt-24 rounded-xl border border-slate-200 bg-white p-6 dark:border-slate-800 dark:bg-slate-900">
       <h2 className="mb-4 font-medium text-slate-900 dark:text-slate-50">Plans</h2>
 
       {error && <p role="alert" className={`${note} bg-red-50 text-red-700 dark:bg-red-950/40 dark:text-red-300`}>{error}</p>}
@@ -140,7 +140,7 @@ export function BillingSection({ plans, currentPlan }: { plans: Plan[]; currentP
                   loading={busy === p.key}
                   loadingText={sub.can_cancel ? "Switching..." : "Opening checkout..."}
                   disabled={busy !== null}
-                  variant={!up ? "secondary" : p.key === "pro" ? "accent" : "primary"}
+                  variant={up ? "primary" : "secondary"}
                   className="w-full text-xs"
                 >
                   {up ? "Upgrade" : "Switch"} to {p.name}

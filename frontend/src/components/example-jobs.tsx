@@ -127,7 +127,7 @@ export function ExampleJobs({ onAdded }: { onAdded: () => void }) {
       <div className="animate-stagger grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
         {loading
           ? [0, 1, 2].map((i) => (
-              <div key={i} className="rounded-xl border border-slate-100 p-4 dark:border-slate-800">
+              <div key={i} className="rounded-xl border border-slate-200 p-4 dark:border-slate-800">
                 <Skeleton className="mb-2 h-4 w-20" />
                 <Skeleton className="mb-1 h-5 w-40" />
                 <Skeleton className="h-3 w-28" />
@@ -140,7 +140,7 @@ export function ExampleJobs({ onAdded }: { onAdded: () => void }) {
               return (
                 <div
                   key={job.id}
-                  className="flex flex-col rounded-xl border border-slate-100 p-4 transition hover:border-slate-300 hover:shadow-sm motion-reduce:transition-none dark:border-slate-800 dark:bg-slate-900 dark:hover:border-slate-600"
+                  className="flex flex-col rounded-xl border border-slate-200 bg-white p-4 transition hover:border-slate-300 hover:shadow-sm motion-reduce:transition-none dark:border-slate-800 dark:bg-slate-900 dark:hover:border-slate-600"
                 >
                   <span className={`mb-2 w-fit rounded-full px-2 py-0.5 text-xs font-medium ${CATEGORY_STYLE[job.category] ?? "bg-slate-100 text-slate-700"}`}>
                     {job.category}

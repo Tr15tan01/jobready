@@ -58,7 +58,7 @@ export function DataSection() {
 
   const muted = "text-xs text-slate-500 dark:text-slate-400";
   return (
-    <section id="data" className="scroll-mt-24 rounded-xl border border-slate-100 p-6 dark:border-slate-800 dark:bg-slate-900">
+    <section id="data" className="scroll-mt-24 rounded-xl border border-slate-200 bg-white p-6 dark:border-slate-800 dark:bg-slate-900">
       <h2 className="mb-4 font-medium text-slate-900 dark:text-slate-50">Your data</h2>
       {msg && (
         <p role={msg.ok ? "status" : "alert"} className={`mb-4 text-sm ${msg.ok ? "text-emerald-700 dark:text-emerald-400" : "text-red-600 dark:text-red-400"}`}>{msg.text}</p>

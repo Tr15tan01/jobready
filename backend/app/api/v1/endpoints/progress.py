@@ -7,14 +7,16 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.db.session import get_db
 from app.models.interview import (
-    AnswerEvaluation, InterviewAnswer, InterviewQuestion, InterviewSession, SpeechMetrics, VisualMetrics,
+    AnswerEvaluation, InterviewAnswer, InterviewQuestion, InterviewSession, SpeechMetrics,
 )
 from app.models.job import Job, JobMatch
 from app.models.progress import CandidateProgress
 from app.models.user import User
 from app.schemas.progress import ProgressPointOut, ProgressSummaryOut
 from app.services.auth.jwt import get_current_user
+from app.services.delivery import build_trend
 from app.services.progress_analytics import AnswerRecord, SessionRecord, build_activity, type_label
+from app.services.usage import plan_of
 from app.services.session_report import READINESS_MIN_ANSWERS, READINESS_MIN_SESSIONS, readiness
 
 router = APIRouter()
@@ -134,13 +136,12 @@ async def get_activity(
             InterviewAnswer.created_at, InterviewAnswer.duration_seconds,
             InterviewSession.id, InterviewSession.session_type, InterviewSession.mode,
             AnswerEvaluation.score, SpeechMetrics.words_per_minute, SpeechMetrics.filler_word_count,
-            VisualMetrics.eye_contact_pct,
+            InterviewAnswer.delivery,
         )
         .join(InterviewQuestion, InterviewAnswer.question_id == InterviewQuestion.id)
         .join(InterviewSession, InterviewQuestion.session_id == InterviewSession.id)
         .outerjoin(AnswerEvaluation, AnswerEvaluation.answer_id == InterviewAnswer.id)
         .outerjoin(SpeechMetrics, SpeechMetrics.answer_id == InterviewAnswer.id)
-        .outerjoin(VisualMetrics, VisualMetrics.answer_id == InterviewAnswer.id)
         .where(InterviewSession.user_id == user.id, InterviewAnswer.created_at >= since)
         .order_by(InterviewAnswer.created_at.asc())
     )).all()
@@ -157,7 +158,10 @@ async def get_activity(
     answers = [
         AnswerRecord(
             at=(r[0] + shift), session_id=str(r[2]), session_type=r[3], mode=r[4], duration_seconds=r[1],
-            score=r[5], wpm=r[6], fillers=r[7], eye_contact=r[8],
+            score=r[5], wpm=r[6], fillers=r[7],
+            # Only answers with real eye tracking. Older ones measured which way
+            # the head was turned, so mixing them would show a drop that isn't real.
+            eye_contact=((r[8] or {}).get("visual") or {}).get("eye_contact_pct"),
         )
         for r in answer_rows
     ]
@@ -165,4 +169,9 @@ async def get_activity(
         SessionRecord(at=(r[0] + shift), session_type=r[1], mode=r[2], completed=r[3] == "completed")
         for r in session_rows
     ]
-    return build_activity(answers, sessions, today=now_local.date(), days=days)
+    # Delivery over time is a Pro feature; others only learn that it exists.
+    delivery = build_trend([
+        {"at": r[0] + shift, "session_id": str(r[2]), "label": type_label(r[3], r[4]), "delivery": r[8]}
+        for r in answer_rows if r[8]
+    ]) if plan_of(user) == "pro" else None
+    return {**build_activity(answers, sessions, today=now_local.date(), days=days), "delivery": delivery}

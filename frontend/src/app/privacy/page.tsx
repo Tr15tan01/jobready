@@ -22,7 +22,7 @@ export default function PrivacyPage() {
         <li><strong>Account:</strong> your email, name, language, job title if you add one, and a scrambled (hashed) password. If you sign in with Google, we get your name and email from Google and store no password.</li>
         <li><strong>Resumes:</strong> the text of a resume you upload and the sections we extract from it, or the answers you give to build one. We don&apos;t keep the original file.</li>
         <li><strong>Jobs:</strong> the job descriptions you add and your match results.</li>
-        <li><strong>Practice:</strong> the questions, the text of your answers, your scores and feedback, speaking pace and filler-word counts, and, if you use video, summary numbers such as how often your face was in frame.</li>
+        <li><strong>Practice:</strong> the questions, the text of your answers, your scores and feedback, numbers about how you spoke (such as pace, pauses, loudness and filler words), and, if you use video, numbers about what was visible (such as how often your eyes were on the camera or you smiled). They are measured in your browser, are never used to identify you, and say nothing about how you feel.</li>
         <li><strong>Plan and usage:</strong> your plan, how much of it you&apos;ve used each month, and a reference to your subscription. We never see your card details.</li>
         <li><strong>Technical logs:</strong> requests to our servers and any errors, used to keep the service secure and working. IP addresses are used to limit abuse.</li>
       </ul>

@@ -5,6 +5,8 @@ import { Dumbbell, MessageCircleQuestion, ThumbsUp, TriangleAlert } from "lucide
 import { useAuth } from "@/lib/auth-context";
 import { API_URL } from "@/lib/api-client";
 import { ClaimResult, EvaluationFeedback, LockedNote, ScoreBars, type ClaimCheck, type Evaluation, normalizeEvaluation } from "@/components/evaluation-feedback";
+import { DeliveryReport } from "@/components/delivery-report";
+import { normalizeDelivery, type Delivery } from "@/lib/delivery";
 import { LoadingPanel } from "@/components/ui/spinner";
 
 type Weakness = { title: string; detail: string; score: number | null };
@@ -12,6 +14,7 @@ type Attempt = {
   id: string; transcript: string; input_mode: string;
   words_per_minute: number | null; filler_word_count: number | null;
   evaluation: Evaluation | null;
+  delivery: Delivery | null;
 };
 export type Report = {
   id: string; session_type: "interview" | "speech_practice"; label: string; created_at: string; status: string;
@@ -30,7 +33,7 @@ function normalizeReport(raw: Report): Report {
     claims: raw.claims ?? [], locked: raw.locked ?? [], locked_weaknesses: raw.locked_weaknesses ?? 0,
     questions: (raw.questions ?? []).map((q) => ({
       ...q,
-      attempts: (q.attempts ?? []).map((a) => ({ ...a, evaluation: a.evaluation ? normalizeEvaluation(a.evaluation) : null })),
+      attempts: (q.attempts ?? []).map((a) => ({ ...a, evaluation: a.evaluation ? normalizeEvaluation(a.evaluation) : null, delivery: normalizeDelivery(a.delivery) })),
     })),
   };
 }
@@ -158,6 +161,7 @@ export function SessionReport({ sessionId, onLoaded }: { sessionId: string; onLo
                     </p>
                     <blockquote className="my-2 whitespace-pre-line border-l-2 border-slate-200 pl-3 text-sm text-slate-700 dark:border-slate-700 dark:text-slate-300">{a.transcript}</blockquote>
                     {a.evaluation && <EvaluationFeedback evaluation={a.evaluation} />}
+                    <DeliveryReport delivery={a.delivery} />
                   </div>
                 ))}
               </div>

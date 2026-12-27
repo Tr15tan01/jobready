@@ -323,3 +323,28 @@ async def test_an_interview_counts_only_once_an_answer_is_scored(make, monkeypat
         assert (await c.post(f"/interviews/{s['id']}/evaluate", json={"answer_id": saved})).status_code == 200
     assert await used(c, "interview_session") == 1
     assert (await c.post("/interviews", json={"mode": "hr"})).json()["id"] != s["id"]
+
+
+async def test_delivery_is_stored_and_shown_by_plan(make):
+    voice = {"seconds": 40, "start_delay": 1, "long_pauses": 2, "longest_pause": 4, "level_db": -25, "fade_db": 0,
+             "pitch_range": 6, "moments": [{"at": 12, "seconds": 4, "kind": "pause"}]}
+    text = "I think we shipped the whole project on time and maybe saved the team a week of work every single month after that."
+    seen = {}
+    for plan in ("free", "premium", "pro"):
+        c, _, _ = await make(plan)
+        s = (await c.post("/interviews", json={"mode": "behavioral", "input_mode": "voice"})).json()
+        a = (await c.post(f"/interviews/{s['id']}/answers", json={"question_id": s["questions"][0]["id"], "transcript": text})).json()
+        path = f"/interviews/{s['id']}/answers/{a['id']}/delivery"
+        r = await c.post(path, json={"voice": voice})
+        assert r.status_code == 200, r.text
+        report = (await c.get(f"/interviews/{s['id']}/report")).json()
+        assert report["questions"][0]["attempts"][0]["delivery"] == r.json()
+        assert ((await c.get("/progress/activity")).json()["delivery"] is not None) == (plan == "pro")
+        exported = (await c.get("/me/export")).json()["answers"][0]["delivery"]
+        assert exported["voice"]["long_pauses"] == 2 and exported["hedges"] == 2
+        seen[plan] = r.json()
+        stranger, _, _ = await make()
+        assert (await stranger.post(path, json={"voice": voice})).status_code == 404
+    assert len(seen["free"]["rows"]) == 1 and seen["free"]["locked"]
+    assert len(seen["premium"]["rows"]) == 3 and seen["premium"]["moments"] == []
+    assert seen["pro"]["score"] is not None and seen["pro"]["moments"][0]["text"] == "You went silent"

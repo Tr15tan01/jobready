@@ -12,4 +12,4 @@ export const CONTACT_EMAIL = process.env.NEXT_PUBLIC_CONTACT_EMAIL?.trim() || ""
 /** Country whose law governs the terms, e.g. "Georgia". Left out if unset. */
 export const LEGAL_COUNTRY = process.env.NEXT_PUBLIC_LEGAL_COUNTRY?.trim() || "";
 /** Shown on the legal pages. Change it whenever their text changes. */
-export const LEGAL_UPDATED = "December 27, 2026";
+export const LEGAL_UPDATED = "December 28, 2026";

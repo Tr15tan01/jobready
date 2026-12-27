@@ -117,7 +117,7 @@ export function LearningPlanView() {
 
   if (generating) {
     return (
-      <div role="status" aria-live="polite" className="animate-fade-in flex flex-col items-center gap-4 rounded-2xl border border-slate-100 bg-white p-12 text-center dark:border-slate-800 dark:bg-slate-900">
+      <div role="status" aria-live="polite" className="animate-fade-in flex flex-col items-center gap-4 rounded-2xl border border-slate-200 bg-white p-12 text-center dark:border-slate-800 dark:bg-slate-900">
         <GradientSpinner size={56} />
         <div>
           <p className="font-medium text-slate-900 dark:text-slate-100">Building your {days}-day plan...</p>
@@ -161,13 +161,13 @@ export function LearningPlanView() {
       );
     }
     return (
-      <div className="space-y-5 rounded-2xl border border-slate-100 bg-white p-8 text-center dark:border-slate-800 dark:bg-slate-900">
+      <div className="space-y-5 rounded-2xl border border-slate-200 bg-white p-8 text-center dark:border-slate-800 dark:bg-slate-900">
         <p className="text-sm text-slate-500 dark:text-slate-400">
           We&apos;ll build a day-by-day plan from your interview results and any resume gaps.
         </p>
         {lengthPicker}
         {errorBox}
-        <LoadingButton onClick={generate} variant="accent">Generate my plan</LoadingButton>
+        <LoadingButton onClick={generate}>Generate my plan</LoadingButton>
       </div>
     );
   }
@@ -178,7 +178,7 @@ export function LearningPlanView() {
 
   return (
     <div className="space-y-5">
-      <div className="rounded-2xl border border-slate-100 bg-white p-5 dark:border-slate-800 dark:bg-slate-900">
+      <div className="rounded-2xl border border-slate-200 bg-white p-5 dark:border-slate-800 dark:bg-slate-900">
         <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
           <h2 className="font-semibold text-slate-900 dark:text-slate-50">{plan.title}</h2>
           <span className="text-sm font-medium text-slate-600 dark:text-slate-300">{done}/{items.length} done</span>
@@ -195,7 +195,7 @@ export function LearningPlanView() {
 
       <ul className="animate-stagger space-y-2">
         {items.map((item) => (
-          <li key={item.id} className="animate-fade-in rounded-xl border border-slate-100 bg-white p-4 dark:border-slate-800 dark:bg-slate-900">
+          <li key={item.id} className="animate-fade-in rounded-xl border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-900">
             {editing === item.id ? (
               <div className="space-y-2">
                 <input
@@ -244,7 +244,7 @@ export function LearningPlanView() {
         ))}
       </ul>
 
-      <div className="space-y-4 rounded-2xl border border-slate-100 bg-white p-5 dark:border-slate-800 dark:bg-slate-900">
+      <div className="space-y-4 rounded-2xl border border-slate-200 bg-white p-5 dark:border-slate-800 dark:bg-slate-900">
         <p className="text-sm font-medium text-slate-900 dark:text-slate-100">Start over</p>
         {lengthPicker}
         <div className="flex flex-wrap justify-center gap-2">

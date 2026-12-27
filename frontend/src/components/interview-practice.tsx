@@ -3,16 +3,19 @@
 import { useAuth } from "@/lib/auth-context";
 import { useCallback, useEffect, useState, useRef } from "react";
 import { VoiceRecorder, type RecorderPhase } from "@/components/voice-recorder";
-import { CameraCoach, type VisualMetrics } from "@/components/camera-coach";
+import { CameraCoach } from "@/components/camera-coach";
 import { EvaluationFeedback, normalizeEvaluation, type Evaluation } from "@/components/evaluation-feedback";
 import { Allowance } from "@/components/allowance";
 import { SessionReport } from "@/components/session-report";
-import { DeliveryReport, type SpeechMetrics } from "@/components/delivery-report";
+import { DeliveryReport } from "@/components/delivery-report";
+import { saveDelivery, type Delivery } from "@/lib/delivery";
+import type { VisualDelivery } from "@/lib/face-signals";
 import { AnswerModeSelector, type AnswerMode } from "@/components/ui/answer-mode-selector";
 import { ModeCards, TONES, type ModeOption } from "@/components/ui/mode-cards";
+import { GuideLink } from "@/components/ui/guide-link";
 import { ErrorBoundary } from "@/components/error-boundary";
 import { AnswerKept, SessionHeader, SessionSummary } from "@/components/practice-session-ui";
-import { Users, Brain, Handshake, MessageCircle, Target, BookMarked } from "lucide-react";
+import { Users, Brain, Handshake, MessageCircle, Target } from "lucide-react";
 import Link from "next/link";
 import { LoadingButton, LoadingPanel, Spinner } from "@/components/ui/spinner";
 import { API_URL } from "@/lib/api-client";
@@ -47,10 +50,8 @@ export function InterviewPractice({ onStage }: { onStage?: (active: boolean, mod
   const [recorderPhase, setRecorderPhase] = useState<RecorderPhase>("idle");
   // Camera metrics are computed the instant recording stops, but can only
   // be saved once transcription has created the answer. Held here until then.
-  const pendingMetrics = useRef<VisualMetrics | null>(null);
-  const [lastVisual, setLastVisual] = useState<VisualMetrics | null>(null);
-  const [lastSpeech, setLastSpeech] = useState<SpeechMetrics | null>(null);
-  const [plan, setPlan] = useState("free");
+  const pendingMetrics = useRef<VisualDelivery | null>(null);
+  const [delivery, setDelivery] = useState<Delivery | null>(null);
   const [sessionId, setSessionId] = useState<string | null>(null);
   const [question, setQuestion] = useState<Question | null>(null);
   const [questionCount, setQuestionCount] = useState(0);
@@ -91,7 +92,7 @@ export function InterviewPractice({ onStage }: { onStage?: (active: boolean, mod
     const h = { Authorization: `Bearer ${token}` };
     fetch(`${API_URL}/api/v1/jobs`, { headers: h }).then((r) => (r.ok ? r.json() : [])).then(setJobs).catch(() => {});
     fetch(`${API_URL}/api/v1/me`, { headers: h }).then((r) => (r.ok ? r.json() : null))
-      .then((d) => { setHeadline(d?.headline ?? null); setPlan(d?.plan ?? "free"); }).catch(() => {});
+      .then((d) => setHeadline(d?.headline ?? null)).catch(() => {});
   }, [token]);
 
   // Keep the practice area in view when the stage changes, so the next
@@ -118,8 +119,7 @@ export function InterviewPractice({ onStage }: { onStage?: (active: boolean, mod
     setAnswerId(null);
     setRecorderPhase("idle");
     pendingMetrics.current = null;
-    setLastVisual(null);
-    setLastSpeech(null);
+    setDelivery(null);
     setEvaluation(null);
     setSpokenText("");
     setFailed(null);
@@ -169,19 +169,6 @@ export function InterviewPractice({ onStage }: { onStage?: (active: boolean, mod
     } finally {
       setStarting(false);
     }
-  }
-
-  async function submitMetrics(id: string) {
-    const metrics = pendingMetrics.current;
-    pendingMetrics.current = null;
-    setLastVisual(metrics);
-    if (!metrics || !sessionId) return;
-    // Aggregate numbers only — no frame or video ever leaves the browser.
-    await fetch(`${API_URL}/api/v1/interviews/${sessionId}/answers/${id}/visual-metrics`, {
-      method: "POST",
-      headers: authHeaders(),
-      body: JSON.stringify(metrics),
-    }).catch(() => {});
   }
 
   async function evaluateAnswer(id: string, controller = newController()) {
@@ -343,55 +330,42 @@ export function InterviewPractice({ onStage }: { onStage?: (active: boolean, mod
     return (
       <div ref={rootRef} className="scroll-mt-24 space-y-4">
         {noticeBanner}
-        <div className="rounded-xl border border-slate-100 p-4 sm:p-6 dark:border-slate-800 dark:bg-slate-900">
-          <div className="mb-5">
-            <label htmlFor="target-role" className="mb-2 flex items-center gap-1.5 text-sm font-medium text-slate-700 dark:text-slate-300">
-              <Target size={15} className="text-rose-500" /> What are you practicing for?
-            </label>
-            <select
-              id="target-role"
-              value={jobId}
-              onChange={(e) => setJobId(e.target.value)}
-              disabled={starting}
-              className="w-full rounded-xl border-2 border-slate-200 bg-white px-3 py-2.5 text-sm outline-none focus:border-indigo-400 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
-            >
-              <option value="">{headline ? `My role: ${headline}` : "General practice (no specific role)"}</option>
-              {jobs.map((j) => (
-                <option key={j.id} value={j.id}>{j.title}{j.company ? ` — ${j.company}` : ""}</option>
-              ))}
-            </select>
-            <p className="mt-1.5 text-xs text-slate-500 dark:text-slate-400">
-              {jobId
-                ? "Questions will target this job's requirements."
-                : headline
-                ? <>Questions will fit your role. <Link href="/dashboard/jobs" className="font-medium text-indigo-600 underline dark:text-indigo-400">Pick an example job</Link> for questions matched to a specific posting.</>
-                : <>Tip: <Link href="/dashboard" className="font-medium text-indigo-600 underline dark:text-indigo-400">set your job title</Link> or <Link href="/dashboard/jobs" className="font-medium text-indigo-600 underline dark:text-indigo-400">add a job</Link> for more relevant questions.</>}
-            </p>
-          </div>
-          <div className="mb-5">
-            <ModeCards label="Choose an interview style" options={MODES} value={mode} onChange={setMode} disabled={starting} />
-          </div>
-          <div className="mb-5">
-            <AnswerModeSelector value={answerMode} onChange={setAnswerMode} disabled={starting} />
-          </div>
-          <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
-            <LoadingButton
-              onClick={startSession}
-              loading={starting}
-              loadingText="Preparing your first question..."
-              className="w-full sm:w-auto"
-            >
-              Start interview
-            </LoadingButton>
-            <Link
-              href={`/tips/${INTERVIEW_TIPS_SLUG}`}
-              className="inline-flex min-h-10 items-center justify-center gap-1.5 rounded-lg border border-orange-200 bg-orange-50 px-4 text-sm font-semibold text-orange-800 hover:bg-orange-100 dark:border-orange-900 dark:bg-orange-950/40 dark:text-orange-200"
-            >
-              <BookMarked size={15} aria-hidden="true" /> Interview answer guide
-            </Link>
-          </div>
-          <p className="mt-3"><Allowance feature="interview_session" noun="interviews" note="An interview counts once your first answer is scored." /></p>
+        <div>
+          <label htmlFor="target-role" className="mb-2 flex items-center gap-1.5 text-sm font-medium text-slate-700 dark:text-slate-300">
+            <Target size={15} className="text-rose-500" /> What are you practicing for?
+          </label>
+          <select
+            id="target-role"
+            value={jobId}
+            onChange={(e) => setJobId(e.target.value)}
+            disabled={starting}
+            className="w-full rounded-xl border-2 border-slate-200 bg-white px-3 py-2.5 text-sm outline-none focus:border-indigo-400 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
+          >
+            <option value="">{headline ? `My role: ${headline}` : "General practice (no specific role)"}</option>
+            {jobs.map((j) => (
+              <option key={j.id} value={j.id}>{j.title}{j.company ? ` — ${j.company}` : ""}</option>
+            ))}
+          </select>
+          <p className="mt-1.5 text-xs text-slate-500 dark:text-slate-400">
+            {jobId
+              ? "Questions will target this job's requirements."
+              : headline
+              ? <>Questions will fit your role. <Link href="/dashboard/jobs" className="font-medium text-indigo-600 underline dark:text-indigo-400">Pick an example job</Link> for questions matched to a specific posting.</>
+              : <>Tip: <Link href="/dashboard" className="font-medium text-indigo-600 underline dark:text-indigo-400">set your job title</Link> or <Link href="/dashboard/jobs" className="font-medium text-indigo-600 underline dark:text-indigo-400">add a job</Link> for more relevant questions.</>}
+          </p>
         </div>
+        <ModeCards label="Choose an interview style" options={MODES} value={mode} onChange={setMode} disabled={starting} />
+        <AnswerModeSelector value={answerMode} onChange={setAnswerMode} disabled={starting} />
+        <LoadingButton
+          onClick={startSession}
+          loading={starting}
+          loadingText="Preparing your first question..."
+          className="min-h-12 w-full"
+        >
+          Start interview
+        </LoadingButton>
+        <p className="text-center"><Allowance feature="interview_session" noun="interviews" note="An interview counts once your first answer is scored." /></p>
+        <GuideLink href={`/tips/${INTERVIEW_TIPS_SLUG}`} title="Interview answer guide" detail="Structures, examples and drills for the common questions" />
       </div>
     );
   }
@@ -441,7 +415,7 @@ export function InterviewPractice({ onStage }: { onStage?: (active: boolean, mod
         hasScoredAnswers={scores.length > 0}
       />
       {noticeBanner}
-      <div className="rounded-xl border border-slate-100 p-4 sm:p-6 dark:border-slate-800 dark:bg-slate-900">
+      <div className="rounded-xl border border-slate-200 bg-white p-4 sm:p-6 dark:border-slate-800 dark:bg-slate-900">
         <p className="mb-1 text-xs font-medium uppercase tracking-wide text-slate-400 dark:text-slate-500">
           {question?.category ?? mode}
         </p>
@@ -470,11 +444,12 @@ export function InterviewPractice({ onStage }: { onStage?: (active: boolean, mod
           onFinish={scores.length > 0 ? finish : undefined}
         />
       ) : !evaluation ? (
-        <div className="rounded-xl border border-slate-100 p-4 dark:border-slate-800 dark:bg-slate-900">
+        <div className="rounded-xl border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-900">
           {answerMode === "video" && (
             <div className="mb-4">
               <CameraCoach
                 active={recorderPhase !== "transcribing" && !answerId}
+                recording={recorderPhase === "recording"}
                 onMetrics={(m) => { pendingMetrics.current = m; }}
               />
             </div>
@@ -486,11 +461,14 @@ export function InterviewPractice({ onStage }: { onStage?: (active: boolean, mod
               questionId={question.id}
               token={token}
               onPhaseChange={setRecorderPhase}
-              onResult={async (result) => {
-                setLastSpeech({ words_per_minute: result.words_per_minute, filler_word_count: result.filler_word_count });
+              onResult={async (result, voice) => {
                 setAnswerId(result.answer_id);
                 setSpokenText(result.transcript);
-                await submitMetrics(result.answer_id);
+                const visual = pendingMetrics.current;
+                pendingMetrics.current = null;
+                setDelivery(await saveDelivery({
+                  token, sessionId, answerId: result.answer_id, visual, voice, wpm: result.words_per_minute,
+                }));
                 evaluateAnswer(result.answer_id);
               }}
             />
@@ -512,7 +490,7 @@ export function InterviewPractice({ onStage }: { onStage?: (active: boolean, mod
           )}
         </div>
       ) : (
-        <div className="animate-fade-in rounded-xl border border-slate-100 p-4 sm:p-6 dark:border-slate-800 dark:bg-slate-900">
+        <div className="animate-fade-in rounded-xl border border-slate-200 bg-white p-4 sm:p-6 dark:border-slate-800 dark:bg-slate-900">
           <p className="mb-3 text-2xl sm:text-3xl font-semibold text-slate-900 dark:text-slate-50">{evaluation.score}/10</p>
           <ErrorBoundary key={answerId} fallback={
             <p role="alert" className="rounded-lg bg-amber-50 p-3 text-sm text-amber-900 dark:bg-amber-950/40 dark:text-amber-200">
@@ -520,7 +498,7 @@ export function InterviewPractice({ onStage }: { onStage?: (active: boolean, mod
             </p>
           }>
             <EvaluationFeedback evaluation={evaluation} />
-            <DeliveryReport visual={lastVisual} speech={lastSpeech} plan={plan} />
+            <DeliveryReport delivery={delivery} />
           </ErrorBoundary>
 
           <div className="mt-4 flex flex-col gap-2 sm:flex-row sm:flex-wrap">

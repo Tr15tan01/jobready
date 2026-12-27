@@ -1,13 +1,11 @@
 "use client";
 
 import { useState } from "react";
-import Link from "next/link";
-import { BookMarked } from "lucide-react";
 import { InterviewPractice } from "@/components/interview-practice";
 import { SpeechPractice } from "@/components/speech-practice";
 import { PracticeTips, WhatWeMeasure } from "@/components/practice-tips";
 import { PlanPerks } from "@/components/plan-perks";
-import { INTERVIEW_TIPS_SLUG, tipsHref } from "@/lib/tips-slugs";
+import { GuideLink } from "@/components/ui/guide-link";
 
 const MEASURED = {
   interview: [
@@ -21,6 +19,7 @@ const MEASURED = {
     { color: "bg-indigo-500", label: "Score out of 10", desc: "against criteria for the speech type" },
     { color: "bg-emerald-500", label: "Pace", desc: "words per minute, when you speak" },
     { color: "bg-amber-500", label: "Face in frame", desc: "video only, analyzed on your device" },
+    { color: "bg-rose-500", label: "Your top delivery fix", desc: "the thing most worth improving in how you spoke" },
     { color: "bg-violet-500", label: "Stronger version", desc: "built only from your own points; first topic of a session on Free" },
   ],
 };
@@ -44,13 +43,9 @@ export function PracticeLayout({ kind }: { kind: "interview" | "speech" }) {
           <>
             <WhatWeMeasure items={MEASURED[kind]} />
             <PlanPerks kind={kind} />
-            <Link
-              href={kind === "interview" ? `/tips/${INTERVIEW_TIPS_SLUG}` : tipsHref(mode)}
-              className="flex items-center gap-3 rounded-2xl border border-orange-200 bg-orange-50 p-4 text-sm font-semibold text-orange-900 transition-colors hover:bg-orange-100 dark:border-orange-900/60 dark:bg-orange-950/30 dark:text-orange-200 dark:hover:bg-orange-900/30"
-            >
-              <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-orange-500 text-white"><BookMarked size={17} aria-hidden="true" /></span>
-              {kind === "interview" ? "How to answer interview questions →" : "Speaking guides for all six speech types →"}
-            </Link>
+            {kind === "speech" && (
+              <GuideLink href="/tips" title="All speaking guides" detail="One for each speech type" />
+            )}
           </>
         )}
       </div>

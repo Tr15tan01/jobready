@@ -107,7 +107,7 @@ export default function PermissionsHelpPage() {
 
         <div className="mt-8 space-y-4">
           {DEVICES.map(({ icon: Icon, name, color, steps }) => (
-            <section key={name} className="rounded-2xl border border-slate-100 bg-white p-5 dark:border-slate-800 dark:bg-slate-900">
+            <section key={name} className="rounded-2xl border border-slate-200 bg-white p-5 dark:border-slate-800 dark:bg-slate-900">
               <h2 className="mb-3 flex items-center gap-2 font-semibold text-slate-900 dark:text-slate-50">
                 <Icon size={20} className={color} /> {name}
               </h2>

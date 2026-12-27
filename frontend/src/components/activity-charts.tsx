@@ -16,8 +16,15 @@ export type Activity = {
   score_distribution: { range: string; count: number }[];
   weekdays: { day: string; answers: number }[];
   weekly: { week: string; avg_score: number | null; wpm: number | null; fillers: number | null; eye_contact: number | null }[];
-  insights: { tone: "positive" | "tip" | "neutral"; text: string }[];
+  insights: Insight[];
+  /** Pro. Null on other plans; missing from an older API. */
+  delivery?: {
+    points: { at: string; label: string; score: number | null; eye: number | null; pauses: number | null; hedges: number | null }[];
+    changes: Insight[];
+    min_sessions: number;
+  } | null;
 };
+type Insight = { tone: "positive" | "tip" | "neutral"; text: string };
 
 // One series color (the chart palette's slot 1), stepped for dark mode.
 const BAR = "fill-[#2a78d6] dark:fill-[#3987e5]";
@@ -44,8 +51,8 @@ export function ActivityStats({ a }: { a: Activity }) {
       sub: a.streak.practised_today ? "Practiced today ✓" : a.streak.current > 0 ? "Practice today to extend it" : "Start one today", tile: "bg-orange-500" },
     { icon: Trophy, label: "Longest streak", value: `${a.streak.longest} day${a.streak.longest === 1 ? "" : "s"}`, sub: "Your personal best", tile: "bg-amber-500" },
     { icon: CalendarDays, label: "Active days", value: String(a.totals.active_days), sub: `${a.totals.active_days_last_7} in the last 7 days`, tile: "bg-sky-600" },
-    { icon: Clock, label: "Speaking time", value: `${Math.round(a.totals.practice_minutes)} min`, sub: `${a.totals.answers} answers in total`, tile: "bg-violet-600" },
-    { icon: Target, label: "Average score", value: a.totals.average_score != null ? `${a.totals.average_score}/10` : "—", sub: `${a.totals.scored_answers} scored answers`, tile: "bg-indigo-600" },
+    { icon: Clock, label: "Speaking time", value: `${Math.round(a.totals.practice_minutes)} min`, sub: `${a.totals.answers} answer${a.totals.answers === 1 ? "" : "s"} in total`, tile: "bg-violet-600" },
+    { icon: Target, label: "Average score", value: a.totals.average_score != null ? `${a.totals.average_score}/10` : "—", sub: `${a.totals.scored_answers} scored answer${a.totals.scored_answers === 1 ? "" : "s"}`, tile: "bg-indigo-600" },
     { icon: Star, label: "Best score", value: a.totals.best_score != null ? `${a.totals.best_score}/10` : "—", sub: `${a.totals.completed_sessions} session${a.totals.completed_sessions === 1 ? "" : "s"} finished`, tile: "bg-emerald-600" },
   ];
   return (
@@ -226,13 +233,15 @@ export function WeekdayPattern({ weekdays }: { weekdays: Activity["weekdays"] })
 
 /** A single small line chart — one measure, one axis. */
 function Sparkline({
-  title, points, unit = "", band, domain,
+  title, points, unit = "", band, domain, by = "week",
 }: {
   title: string;
   points: { week: string; value: number | null }[];
   unit?: string;
   band?: [number, number];
   domain?: [number, number];
+  /** What one point stands for. */
+  by?: "week" | "session";
 }) {
   const vals = points.map((p) => p.value).filter((v): v is number => v != null);
   const W = 240, H = 70, P = 6;
@@ -245,7 +254,7 @@ function Sparkline({
   const last = [...points].reverse().find((p) => p.value != null);
 
   return (
-    <div className="rounded-xl border border-slate-100 p-3 dark:border-slate-800">
+    <div className="rounded-xl border border-slate-200 p-3 dark:border-slate-800">
       <div className="flex items-baseline justify-between gap-2">
         <p className="text-xs font-medium text-slate-600 dark:text-slate-300">{title}</p>
         <p className="text-sm font-bold text-slate-900 dark:text-white">{last?.value != null ? `${last.value}${unit}` : "—"}</p>
@@ -253,14 +262,14 @@ function Sparkline({
       {vals.length === 0 ? (
         <p className="mt-4 text-xs text-slate-400">No data yet</p>
       ) : (
-        <svg viewBox={`0 0 ${W} ${H}`} className="mt-1 w-full" role="img" aria-label={`${title} by week`}>
+        <svg viewBox={`0 0 ${W} ${H}`} className="mt-1 w-full" role="img" aria-label={`${title} by ${by}`}>
           {band && (
             <rect x={0} width={W} y={y(band[1])} height={Math.max(0, y(band[0]) - y(band[1]))} className="fill-emerald-500/10" />
           )}
           {path && <path d={path} fill="none" strokeWidth={2} strokeLinejoin="round" strokeLinecap="round" className={STROKE} />}
           {points.map((p, i) => p.value != null && (
-            <circle key={p.week} cx={x(i)} cy={y(p.value)} r={3.5} className={`${BAR} stroke-white dark:stroke-slate-900`} strokeWidth={1.5}>
-              <title>{`Week of ${fmtDay(p.week)}: ${p.value}${unit}`}</title>
+            <circle key={i} cx={x(i)} cy={y(p.value)} r={3.5} className={`${BAR} stroke-white dark:stroke-slate-900`} strokeWidth={1.5}>
+              <title>{`${by === "week" ? `Week of ${fmtDay(p.week)}` : fmtDay(p.week)}: ${p.value}${unit}`}</title>
             </circle>
           ))}
         </svg>
@@ -275,12 +284,35 @@ export function DeliveryTrends({ weekly }: { weekly: Activity["weekly"] }) {
       <Sparkline title="Average score" unit="/10" domain={[0, 10]} points={weekly.map((w) => ({ week: w.week, value: w.avg_score }))} />
       <Sparkline title="Speaking pace" unit=" wpm" band={[120, 165]} points={weekly.map((w) => ({ week: w.week, value: w.wpm }))} />
       <Sparkline title="Filler words per answer" points={weekly.map((w) => ({ week: w.week, value: w.fillers }))} />
-      <Sparkline title="Looking toward the camera" unit="%" domain={[0, 100]} points={weekly.map((w) => ({ week: w.week, value: w.eye_contact }))} />
+      <Sparkline title="Eyes on the camera" unit="%" domain={[0, 100]} points={weekly.map((w) => ({ week: w.week, value: w.eye_contact }))} />
     </div>
   );
 }
 
-export function Insights({ insights }: { insights: Activity["insights"] }) {
+/** Pro: one point per recorded session, and what changed between early and recent ones. */
+export function DeliveryOverTime({ delivery: d }: { delivery: NonNullable<Activity["delivery"]> }) {
+  if (d.points.length < 2) {
+    return <p className="text-sm text-slate-600 dark:text-slate-300">Answer aloud in {2 - d.points.length} more session{d.points.length === 1 ? "" : "s"} to see your first trend.</p>;
+  }
+  const line = (key: "score" | "eye" | "pauses" | "hedges") => d.points.map((p) => ({ week: p.at.slice(0, 10), value: p[key] }));
+  return (
+    <div className="space-y-3">
+      {d.changes.length > 0
+        ? <Insights insights={d.changes} />
+        : <p className="text-sm text-slate-600 dark:text-slate-300">
+            {d.points.length < d.min_sessions ? `What changed shows up after ${d.min_sessions} recorded sessions.` : "No clear change yet between your earlier and recent sessions."}
+          </p>}
+      <div className="grid gap-3 sm:grid-cols-2">
+        <Sparkline by="session" title="Delivery score" unit="/100" domain={[0, 100]} points={line("score")} />
+        <Sparkline by="session" title="Eyes on the camera" unit="%" domain={[0, 100]} points={line("eye")} />
+        <Sparkline by="session" title="Long pauses per answer" points={line("pauses")} />
+        <Sparkline by="session" title="Hedging words per answer" points={line("hedges")} />
+      </div>
+    </div>
+  );
+}
+
+export function Insights({ insights }: { insights: Insight[] }) {
   const style = {
     positive: { icon: TrendingUp, cls: "border-emerald-200 bg-emerald-50 text-emerald-900 dark:border-emerald-900 dark:bg-emerald-950/30 dark:text-emerald-200" },
     tip: { icon: Lightbulb, cls: "border-amber-200 bg-amber-50 text-amber-900 dark:border-amber-900 dark:bg-amber-950/30 dark:text-amber-200" },

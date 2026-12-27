@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { Mic, Square, X } from "lucide-react";
 import { API_URL } from "@/lib/api-client";
 import { GradientSpinner } from "@/components/ui/spinner";
+import { listen, type VoiceDelivery } from "@/lib/voice-signals";
 
 export type RecorderPhase = "idle" | "recording" | "transcribing";
 
@@ -40,7 +41,7 @@ export function VoiceRecorder({
   sessionId: string;
   questionId: string;
   token: string | null;
-  onResult: (result: VoiceResult) => void;
+  onResult: (result: VoiceResult, voice: VoiceDelivery | null) => void;
   onPhaseChange?: (phase: RecorderPhase) => void;
   /** Shown as a Cancel button while idle (e.g. leave the session). */
   onCancel?: () => void;
@@ -53,13 +54,15 @@ export function VoiceRecorder({
   const recorderRef = useRef<MediaRecorder | null>(null);
   const chunksRef = useRef<Blob[]>([]);
   const streamRef = useRef<MediaStream | null>(null);
+  const listenerRef = useRef<ReturnType<typeof listen> | null>(null);
+  const voiceRef = useRef<VoiceDelivery | null>(null);
   const startRef = useRef(0);
   const timerRef = useRef<ReturnType<typeof setInterval> | null>(null);
   // Set by Cancel so the stop handler discards instead of uploading.
   const cancelledRef = useRef(false);
   // The last recording, kept in memory until it arrives, so a failed upload
   // can be sent again without speaking again.
-  const [unsent, setUnsent] = useState<{ blob: Blob; duration: number } | null>(null);
+  const [unsent, setUnsent] = useState<{ blob: Blob; duration: number; voice: VoiceDelivery | null } | null>(null);
   // Aborts an in-flight upload/transcription when the user cancels it.
   const uploadRef = useRef<AbortController | null>(null);
 
@@ -69,6 +72,8 @@ export function VoiceRecorder({
   }
 
   function releaseMic() {
+    if (listenerRef.current) voiceRef.current = listenerRef.current.stop();
+    listenerRef.current = null;
     streamRef.current?.getTracks().forEach((t) => t.stop());
     streamRef.current = null;
     if (timerRef.current) clearInterval(timerRef.current);
@@ -101,6 +106,7 @@ export function VoiceRecorder({
       recorderRef.current = recorder;
       startRef.current = Date.now();
       recorder.start();
+      listenerRef.current = listen(stream);
       setSeconds(0);
       timerRef.current = setInterval(() => setSeconds((s) => s + 1), 1000);
       setPhase("recording");
@@ -140,10 +146,10 @@ export function VoiceRecorder({
       return;
     }
 
-    await upload(blob, Math.round((Date.now() - startRef.current) / 1000));
+    await upload(blob, Math.round((Date.now() - startRef.current) / 1000), voiceRef.current);
   }
 
-  async function upload(blob: Blob, duration: number) {
+  async function upload(blob: Blob, duration: number, voice: VoiceDelivery | null) {
     setError(null);
     setPhase("transcribing");
     const form = new FormData();
@@ -166,18 +172,18 @@ export function VoiceRecorder({
         const body = await res.json().catch(() => ({}));
         setError({ text: typeof body.detail === "string" ? body.detail : "We couldn't transcribe that. Please try again." });
         // Sending the same recording again only helps if the server had a problem.
-        setUnsent(res.status >= 500 || res.status === 429 ? { blob, duration } : null);
+        setUnsent(res.status >= 500 || res.status === 429 ? { blob, duration, voice } : null);
         setPhase("idle");
         return;
       }
       const result = await res.json();
       if (controller.signal.aborted) return;
       setUnsent(null);
-      onResult(result);
+      onResult(result, voice);
     } catch {
       if (controller.signal.aborted) return; // cancelled on purpose
       setError({ text: "Couldn't reach the server. Your recording is still here." });
-      setUnsent({ blob, duration });
+      setUnsent({ blob, duration, voice });
       setPhase("idle");
     } finally {
       if (uploadRef.current === controller) uploadRef.current = null;
@@ -266,7 +272,7 @@ export function VoiceRecorder({
           {unsent && phase === "idle" && (
             <button
               type="button"
-              onClick={() => upload(unsent.blob, unsent.duration)}
+              onClick={() => upload(unsent.blob, unsent.duration, unsent.voice)}
               className="mx-auto mt-2 flex min-h-10 items-center rounded-lg bg-indigo-600 px-4 font-semibold text-white hover:bg-indigo-700"
             >
               Send it again

@@ -4,6 +4,8 @@ from uuid import UUID
 
 from pydantic import BaseModel, Field, field_validator
 
+from app.schemas.speech import DeliveryOut
+
 # "domain" replaces the previously separate "technical"/"system_design"
 # modes — depth questions now adapt to whatever field the job is in,
 # rather than assuming software engineering (see prompts/interview_question.py).
@@ -118,6 +120,7 @@ class AttemptOut(BaseModel):
     created_at: datetime
     words_per_minute: Optional[float] = None
     filler_word_count: Optional[int] = None
+    delivery: Optional[DeliveryOut] = None
     evaluation: Optional[EvaluationOut] = None
 
 

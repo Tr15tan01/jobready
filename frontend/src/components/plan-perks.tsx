@@ -54,9 +54,9 @@ export function PlanPerks({ kind }: { kind: "interview" | "speech" }) {
   const features =
     plan === "free"
       ? kind === "speech"
-        ? ["Eye contact and head movement on video answers", "Filler-word count on spoken answers", "Your next exercise after every session"]
+        ? ["Eye tracking and expression on video answers", "Pauses, voice energy, filler and hedging words on spoken answers", "Your next exercise after every session"]
         : ["A stronger version of every answer, not only the first", "Control questions explained: what didn't hold up, and how to prepare", "Score breakdown and wording fixes on every answer", "Full report: top 3 weaknesses and your next exercise"]
-      : [];
+      : ["A delivery score and timeline for every spoken answer", "Delivery trends from session to session"];
 
   return (
     <section className="rounded-2xl border border-slate-200 bg-white p-5 dark:border-slate-800 dark:bg-slate-900">
@@ -72,7 +72,7 @@ export function PlanPerks({ kind }: { kind: "interview" | "speech" }) {
       </ul>
       <Link
         href="/dashboard/settings#plans"
-        className="mt-4 flex min-h-11 w-full items-center justify-center rounded-xl bg-indigo-600 px-4 text-sm font-semibold text-white hover:bg-indigo-700"
+        className="mt-4 flex min-h-11 w-full items-center justify-center rounded-lg bg-indigo-600 px-4 text-sm font-semibold text-white hover:bg-indigo-700"
       >
         Get {nextName} for {next.price}
       </Link>

@@ -26,7 +26,7 @@ export function EmptyState({
       {actionLabel && actionHref && (
         <Link
           href={actionHref}
-          className="mt-4 inline-block rounded-lg bg-slate-900 px-4 py-2 text-sm font-medium text-white hover:bg-slate-800 dark:bg-white dark:text-slate-900 dark:hover:bg-slate-200"
+          className="mt-4 inline-block rounded-lg bg-indigo-600 px-4 py-2.5 text-sm font-medium text-white shadow-sm hover:bg-indigo-700"
         >
           {actionLabel}
         </Link>
@@ -50,7 +50,7 @@ export function MetricCard({
 }) {
   const hasValue = value != null;
   return (
-    <div className="rounded-xl border border-slate-100 p-4 sm:p-5 dark:border-slate-800 dark:bg-slate-900">
+    <div className="rounded-xl border border-slate-200 bg-white p-4 sm:p-5 dark:border-slate-800 dark:bg-slate-900">
       <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400">{label}</p>
       {hasValue ? (
         <p className="mt-1 sm:mt-2 text-xl sm:text-2xl font-semibold text-slate-900 dark:text-slate-50">

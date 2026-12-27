@@ -3,52 +3,20 @@
 import { useEffect, useRef, useState } from "react";
 import { RefreshCw, ShieldCheck, VideoOff } from "lucide-react";
 import { GradientSpinner } from "@/components/ui/spinner";
+import { expressionOf, lookOf, summarizeFace, type FaceSample, type VisualDelivery } from "@/lib/face-signals";
 
 const MODEL_URL =
   "https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/1/face_landmarker.task";
-const WASM_URL = "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.17/wasm";
+// Must match the version in package.json, which is pinned for this reason.
+const WASM_URL = "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.35/wasm";
 const DEVICE_KEY = "jr_camera_device";
-// Analyze ~10 frames a second: plenty for coaching signals, and far lighter
-// on low-end laptops and phones than every animation frame.
+// Analyze up to 10 frames a second, and rest twice as long as each one took,
+// so the page stays responsive on slow laptops and phones.
 const SAMPLE_EVERY_MS = 100;
+const REST_FACTOR = 2;
 
-// Coarse heuristics — directional coaching signals only, never presented
-// as precise or psychological measurements.
-const EYE_CONTACT_YAW_THRESHOLD = 0.35;
-const HEAD_MOVEMENT_JITTER_THRESHOLD = 0.06;
-
-export type VisualMetrics = {
-  face_visible_pct: number;
-  eye_contact_pct: number;
-  head_movement_score: number;
-  posture_notes: string[];
-};
-
-type Sample = { faceVisible: boolean; yaw: number; noseX: number; noseY: number };
 type Status = "starting" | "running" | "preview-only" | "error";
 type Landmarker = import("@mediapipe/tasks-vision").FaceLandmarker;
-
-function summarize(samples: Sample[]): VisualMetrics | null {
-  if (samples.length === 0) return null;
-  const visible = samples.filter((s) => s.faceVisible);
-  const facePct = Math.round((visible.length / samples.length) * 100);
-  const looking = visible.filter((s) => Math.abs(s.yaw) < EYE_CONTACT_YAW_THRESHOLD);
-  const eyePct = visible.length ? Math.round((looking.length / visible.length) * 100) : 0;
-
-  let jitter = 0;
-  for (let i = 1; i < visible.length; i++) {
-    jitter += Math.hypot(visible[i].noseX - visible[i - 1].noseX, visible[i].noseY - visible[i - 1].noseY);
-  }
-  const avg = visible.length > 1 ? jitter / (visible.length - 1) : 0;
-  const movement = Math.min(100, Math.round((avg / HEAD_MOVEMENT_JITTER_THRESHOLD) * 100));
-
-  // Observable-behavior language only.
-  const notes: string[] = [];
-  if (facePct < 70) notes.push("Your face left the frame for parts of this answer.");
-  if (eyePct < 50) notes.push("Your gaze moved away from the camera frequently.");
-  if (movement > 70) notes.push("There was a lot of head movement during this answer.");
-  return { face_visible_pct: facePct, eye_contact_pct: eyePct, head_movement_score: movement, posture_notes: notes };
-}
 
 /** A specific, actionable message for each way getUserMedia can fail. */
 function cameraErrorMessage(err: unknown): string {
@@ -95,7 +63,10 @@ async function openCamera(deviceId: string | null): Promise<MediaStream> {
   throw lastErr;
 }
 
-/** Face analysis model: GPU first, then CPU (some laptops' GPUs aren't supported). */
+/**
+ * Face analysis model, on the CPU. The GPU is barely faster per frame, but its
+ * first frame froze the whole page for 13 seconds on common Intel graphics.
+ */
 async function loadLandmarker(): Promise<Landmarker> {
   const { FaceLandmarker, FilesetResolver } = await import("@mediapipe/tasks-vision");
   const fileset = await FilesetResolver.forVisionTasks(WASM_URL);
@@ -103,12 +74,13 @@ async function loadLandmarker(): Promise<Landmarker> {
     baseOptions: { modelAssetPath: MODEL_URL, delegate },
     runningMode: "VIDEO" as const,
     outputFacialTransformationMatrixes: true,
+    outputFaceBlendshapes: true,
     numFaces: 1,
   });
   try {
-    return await FaceLandmarker.createFromOptions(fileset, options("GPU"));
-  } catch {
     return await FaceLandmarker.createFromOptions(fileset, options("CPU"));
+  } catch {
+    return await FaceLandmarker.createFromOptions(fileset, options("GPU"));
   }
 }
 
@@ -118,22 +90,27 @@ async function loadLandmarker(): Promise<Landmarker> {
  *
  * `active` is the single switch. The moment it goes false, the camera and
  * analysis loop stop immediately — before transcription, not after — and
- * the summary is passed to `onMetrics`.
+ * the summary is passed to `onMetrics`. Only what happens while `recording`
+ * is measured, so getting ready never counts against anyone.
  *
  * The camera starts first and independently of the analysis model, so a
  * device whose GPU/WASM can't run the model still gets a working preview.
  */
 export function CameraCoach({
   active,
+  recording,
   onMetrics,
 }: {
   active: boolean;
-  onMetrics: (metrics: VisualMetrics | null) => void;
+  recording: boolean;
+  onMetrics: (metrics: VisualDelivery) => void;
 }) {
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const streamRef = useRef<MediaStream | null>(null);
   const landmarkerRef = useRef<Landmarker | null>(null);
-  const samplesRef = useRef<Sample[]>([]);
+  const samplesRef = useRef<FaceSample[]>([]);
+  // When recording started; null while it hasn't.
+  const startedRef = useRef<number | null>(null);
   const rafRef = useRef<number | null>(null);
   const onMetricsRef = useRef(onMetrics);
   onMetricsRef.current = onMetrics;
@@ -147,10 +124,17 @@ export function CameraCoach({
   });
 
   useEffect(() => {
+    if (!recording) return;
+    samplesRef.current = [];
+    startedRef.current = performance.now();
+    return () => { startedRef.current = null; };
+  }, [recording]);
+
+  useEffect(() => {
     if (!active) return;
     let cancelled = false;
-    let lastSample = 0;
-    samplesRef.current = [];
+    let nextSample = 0;
+    let warm = false;
     setStatus("starting");
     setError(null);
 
@@ -159,22 +143,26 @@ export function CameraCoach({
       const landmarker = landmarkerRef.current;
       if (!video || !landmarker || cancelled) return;
       rafRef.current = requestAnimationFrame(loop);
-      if (now - lastSample < SAMPLE_EVERY_MS) return;
+      const started = startedRef.current;
+      // One frame before recording gets the slow first run out of the way.
+      if (now < nextSample || (started === null && warm)) return;
       // detectForVideo throws before the element has a decoded frame.
       if (video.readyState < 2 || video.videoWidth === 0) return;
-      lastSample = now;
+      warm = true;
       try {
         const result = landmarker.detectForVideo(video, now);
-        const face = result.faceLandmarks?.[0];
+        if (started === null) return;
+        const nose = result.faceLandmarks?.[0]?.[1];
         const matrix = result.facialTransformationMatrixes?.[0]?.data;
-        if (face && matrix) {
-          const yaw = Math.asin(Math.max(-1, Math.min(1, matrix[2])));
-          samplesRef.current.push({ faceVisible: true, yaw, noseX: face[1].x, noseY: face[1].y });
-        } else {
-          samplesRef.current.push({ faceVisible: false, yaw: 0, noseX: 0, noseY: 0 });
-        }
+        const shape = Object.fromEntries((result.faceBlendshapes?.[0]?.categories ?? []).map((c) => [c.categoryName, c.score]));
+        samplesRef.current.push({
+          t: (now - started) / 1000,
+          face: nose && matrix ? { look: lookOf(matrix, shape), x: nose.x, y: nose.y, ...expressionOf(shape) } : null,
+        });
       } catch {
         // Drop a bad frame rather than ending the session.
+      } finally {
+        nextSample = now + Math.max(SAMPLE_EVERY_MS, (performance.now() - now) * (1 + REST_FACTOR));
       }
     }
 
@@ -228,8 +216,11 @@ export function CameraCoach({
       if (videoRef.current) videoRef.current.srcObject = null;
       landmarkerRef.current?.close();
       landmarkerRef.current = null;
-      onMetricsRef.current(summarize(samplesRef.current));
+      // Nothing measured (say, a recording being sent again) must not wipe
+      // the numbers of the answer that was.
+      const summary = summarizeFace(samplesRef.current);
       samplesRef.current = [];
+      if (summary) onMetricsRef.current(summary);
     };
   }, [active, attempt, deviceId]);
 

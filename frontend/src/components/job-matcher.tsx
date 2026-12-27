@@ -113,7 +113,7 @@ export function JobMatcher({ refreshKey = 0 }: { refreshKey?: number }) {
 
   return (
     <div className="space-y-6">
-      <div className="rounded-xl border border-slate-100 p-5 dark:border-slate-800 dark:bg-slate-900">
+      <div className="rounded-xl border border-slate-200 bg-white p-5 dark:border-slate-800 dark:bg-slate-900">
         <textarea
           value={description}
           onChange={(e) => setDescription(e.target.value)}
@@ -137,7 +137,7 @@ export function JobMatcher({ refreshKey = 0 }: { refreshKey?: number }) {
         {jobs.map((job) => {
           const match = matches[job.id];
           return (
-            <div key={job.id} className="rounded-xl border border-slate-100 p-5 dark:border-slate-800 dark:bg-slate-900">
+            <div key={job.id} className="rounded-xl border border-slate-200 bg-white p-5 dark:border-slate-800 dark:bg-slate-900">
               <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
                 <h3 className="font-medium text-slate-900 dark:text-slate-50">
                   {job.title} {job.company ? `— ${job.company}` : ""}

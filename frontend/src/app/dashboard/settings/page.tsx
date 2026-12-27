@@ -135,7 +135,7 @@ export default function SettingsPage() {
       ) : (
         <div className="animate-stagger space-y-6">
           {/* Profile */}
-          <section className="rounded-xl border border-slate-100 p-6 dark:border-slate-800 dark:bg-slate-900">
+          <section className="rounded-xl border border-slate-200 bg-white p-6 dark:border-slate-800 dark:bg-slate-900">
             <h2 className="mb-4 font-medium text-slate-900 dark:text-slate-50">Profile</h2>
             <div className="space-y-3">
               <div>
@@ -162,7 +162,7 @@ export default function SettingsPage() {
           </section>
 
           {/* Display */}
-          <section className="rounded-xl border border-slate-100 p-6 dark:border-slate-800 dark:bg-slate-900">
+          <section className="rounded-xl border border-slate-200 bg-white p-6 dark:border-slate-800 dark:bg-slate-900">
             <h2 className="mb-1 font-medium text-slate-900 dark:text-slate-50">Display</h2>
             <p className="mb-4 text-xs text-slate-500 dark:text-slate-400">
               Text size applies across the whole app and is saved on this device.
@@ -192,7 +192,7 @@ export default function SettingsPage() {
           </section>
 
           {/* Password */}
-          <section className="rounded-xl border border-slate-100 p-6 dark:border-slate-800 dark:bg-slate-900">
+          <section className="rounded-xl border border-slate-200 bg-white p-6 dark:border-slate-800 dark:bg-slate-900">
             <h2 className="mb-1 font-medium text-slate-900 dark:text-slate-50">Password</h2>
             <p className="mb-4 text-xs text-slate-500 dark:text-slate-400">
               Changing your password signs you out everywhere, on every device.
@@ -229,7 +229,7 @@ export default function SettingsPage() {
 
           {/* Usage */}
           {usage && (
-            <section className="rounded-xl border border-slate-100 p-6 dark:border-slate-800 dark:bg-slate-900">
+            <section className="rounded-xl border border-slate-200 bg-white p-6 dark:border-slate-800 dark:bg-slate-900">
               <h2 className="mb-1 font-medium text-slate-900 dark:text-slate-50">This month&apos;s usage</h2>
               <p className="mb-4 text-xs text-slate-500 dark:text-slate-400">
                 Resets on the 1st. You&apos;re on the <span className="font-medium capitalize">{currentPlan}</span> plan.

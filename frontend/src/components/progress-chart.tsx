@@ -34,7 +34,7 @@ export function ProgressChart({ history }: { history: Point[] }) {
   const first = history[0], last = history[history.length - 1];
 
   return (
-    <div className="rounded-xl border border-slate-100 p-4 sm:p-6 dark:border-slate-800 dark:bg-slate-900">
+    <div className="rounded-xl border border-slate-200 bg-white p-4 sm:p-6 dark:border-slate-800 dark:bg-slate-900">
       <svg viewBox={`0 0 ${W} ${H}`} className="w-full" role="img"
         aria-label={`Scores for ${history.length} sessions. First ${first.overall_score} out of 10, latest ${last.overall_score} out of 10.`}>
         {[0, 5, 10].map((v) => (

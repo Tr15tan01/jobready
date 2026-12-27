@@ -70,7 +70,7 @@ def _plan_descriptions() -> dict:
                 f"{controls('premium')} control questions per interview, showing what didn't hold up and how to prepare",
                 "Grammar and wording fixes on every answer",
                 "Full session report: top 3 weaknesses and your next exercise",
-                "Full delivery analysis: eye contact, head movement and filler words",
+                "Full delivery analysis: eye tracking, expression, movement, pauses, voice energy, filler and hedging words",
             ],
         },
         "pro": {
@@ -78,6 +78,9 @@ def _plan_descriptions() -> dict:
             "features": [
                 "Everything in Premium", *quota("pro"), plans_line("pro"),
                 f"{controls('pro')} control questions per interview",
+                "Delivery score out of 100 on every spoken answer",
+                "Timeline of each answer: when you looked away or went silent",
+                "Delivery trends: see what improves from session to session",
                 "Our longest interviews, with the most room for retries",
             ],
         },

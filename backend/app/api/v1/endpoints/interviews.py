@@ -29,10 +29,11 @@ from app.schemas.interview import (
     SessionType,
     SubmitAnswerRequest,
 )
-from app.schemas.speech import VisualMetricsIn, VisualMetricsOut, VoiceAnswerResponse
+from app.schemas.speech import DeliveryIn, DeliveryOut, VisualMetricsIn, VisualMetricsOut, VoiceAnswerResponse
 from app.services.ai.base import get_ai_service
 from app.services.answer_checks import finalize_evaluation, is_empty_evaluation
 from app.services.auth.jwt import get_current_user
+from app.services.delivery import delivery_of, present_delivery
 from app.services.session_report import (
     build_report, find_weaknesses, present_evaluation, score_session, summarize_session,
 )
@@ -568,3 +569,35 @@ async def submit_visual_metrics(
     await db.commit()
     await db.refresh(metrics)
     return metrics
+
+
+@router.post("/{session_id}/answers/{answer_id}/delivery", response_model=DeliveryOut)
+async def submit_delivery(
+    session_id: uuid.UUID,
+    answer_id: uuid.UUID,
+    payload: DeliveryIn,
+    user: Annotated[User, Depends(get_current_user)],
+    db: Annotated[AsyncSession, Depends(get_db)],
+) -> dict:
+    """Stores how a spoken answer was delivered, as numbers measured in the
+    browser, and returns what the user's plan includes. No audio, image or
+    video ever reaches this endpoint. No AI call."""
+    session = await _get_owned_session(db, user, session_id)
+    question, answer = next(
+        ((q, a) for q in session.questions for a in q.answers if a.id == answer_id), (None, None)
+    )
+    if answer is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Answer not found")
+
+    # `measure` needs the raw numbers in place first; the score and hedge count
+    # are stored too, so trends don't have to reread every transcript.
+    raw = payload.model_dump()
+    answer.delivery = raw
+    measured = delivery_of(answer, user.locale)
+    answer.delivery = {**raw, "score": measured["score"], "hedges": len(measured["hedges"])}
+    if payload.voice and answer.speech_metrics:
+        answer.speech_metrics.pause_count = payload.voice.long_pauses
+    if payload.visual:
+        session.camera_enabled = True
+    await db.commit()
+    return present_delivery(measured, plan_of(user), first_question=question.order_index == 0)

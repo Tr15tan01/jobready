@@ -4,16 +4,19 @@ import { useAuth } from "@/lib/auth-context";
 import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { VoiceRecorder, type RecorderPhase } from "@/components/voice-recorder";
-import { CameraCoach, type VisualMetrics } from "@/components/camera-coach";
+import { CameraCoach } from "@/components/camera-coach";
 import { EvaluationFeedback, normalizeEvaluation, type Evaluation } from "@/components/evaluation-feedback";
 import { Allowance } from "@/components/allowance";
 import { SessionReport } from "@/components/session-report";
-import { DeliveryReport, type SpeechMetrics } from "@/components/delivery-report";
+import { DeliveryReport } from "@/components/delivery-report";
+import { saveDelivery, type Delivery } from "@/lib/delivery";
+import type { VisualDelivery } from "@/lib/face-signals";
 import { AnswerModeSelector, type AnswerMode } from "@/components/ui/answer-mode-selector";
 import { ModeCards, TONES, type ModeOption } from "@/components/ui/mode-cards";
+import { GuideLink } from "@/components/ui/guide-link";
 import { ErrorBoundary } from "@/components/error-boundary";
 import { AnswerKept, SessionHeader, SessionSummary } from "@/components/practice-session-ui";
-import { Megaphone, Zap, BookOpen, Presentation, Scale, Rocket, Mic, Shuffle, Lock, BookMarked, Sparkles } from "lucide-react";
+import { Megaphone, Zap, BookOpen, Presentation, Scale, Rocket, Mic, Shuffle, Lock } from "lucide-react";
 import { LoadingButton, LoadingPanel, Spinner } from "@/components/ui/spinner";
 import { API_URL } from "@/lib/api-client";
 import { tipsHref } from "@/lib/tips-slugs";
@@ -42,7 +45,7 @@ function TopicTiers({ counts, plan }: { counts: TopicCounts; plan: string }) {
   const paid = plan === "premium" || plan === "pro";
   return (
     <div className="rounded-xl border border-slate-200 bg-white p-3 dark:border-slate-700 dark:bg-slate-900">
-      <p className="text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">Topics for this speech type</p>
+      <p className="text-sm font-medium text-slate-700 dark:text-slate-300">Topics for this speech type</p>
       <div className="mt-2 grid grid-cols-3 gap-2">
         {tiers.map(({ key, n }) => {
           const mine = key === plan;
@@ -70,9 +73,9 @@ function TopicTiers({ counts, plan }: { counts: TopicCounts; plan: string }) {
       {!paid ? (
         <Link
           href="/dashboard/settings#plans"
-          className="mt-2.5 inline-flex min-h-9 items-center gap-1.5 rounded-lg bg-gradient-to-r from-amber-500 to-orange-500 px-3 text-xs font-semibold text-white shadow-sm hover:from-amber-600 hover:to-orange-600"
+          className="mt-2 inline-block text-xs font-semibold text-indigo-600 underline dark:text-indigo-400"
         >
-          <Sparkles size={13} aria-hidden="true" /> Unlock {counts.premium - counts.free}+ more topics
+          Unlock {counts.premium - counts.free} more with Premium
         </Link>
       ) : plan === "premium" && counts.pro > counts.premium ? (
         <Link href="/dashboard/settings#plans" className="mt-2 inline-block text-xs font-semibold text-indigo-600 underline dark:text-indigo-400">
@@ -93,9 +96,8 @@ export function SpeechPractice({ onStage }: { onStage?: (active: boolean, mode: 
   const [recorderPhase, setRecorderPhase] = useState<RecorderPhase>("idle");
   // Camera metrics are computed the instant recording stops, but can only
   // be saved once transcription has created the answer. Held here until then.
-  const pendingMetrics = useRef<VisualMetrics | null>(null);
-  const [lastVisual, setLastVisual] = useState<VisualMetrics | null>(null);
-  const [lastSpeech, setLastSpeech] = useState<SpeechMetrics | null>(null);
+  const pendingMetrics = useRef<VisualDelivery | null>(null);
+  const [delivery, setDelivery] = useState<Delivery | null>(null);
   const [plan, setPlan] = useState("free");
 
   const [sessionId, setSessionId] = useState<string | null>(null);
@@ -172,8 +174,7 @@ export function SpeechPractice({ onStage }: { onStage?: (active: boolean, mode: 
     setAnswerId(null);
     setRecorderPhase("idle");
     pendingMetrics.current = null;
-    setLastVisual(null);
-    setLastSpeech(null);
+    setDelivery(null);
     setEvaluation(null);
     setSpokenText("");
     setFailed(null);
@@ -241,19 +242,6 @@ export function SpeechPractice({ onStage }: { onStage?: (active: boolean, mode: 
     } finally {
       setShuffling(false);
     }
-  }
-
-  async function submitMetrics(id: string) {
-    const metrics = pendingMetrics.current;
-    pendingMetrics.current = null;
-    setLastVisual(metrics);
-    if (!metrics || !sessionId) return;
-    // Aggregate numbers only — no frame or video ever leaves the browser.
-    await fetch(`${API_URL}/api/v1/interviews/${sessionId}/answers/${id}/visual-metrics`, {
-      method: "POST",
-      headers: authHeaders(),
-      body: JSON.stringify(metrics),
-    }).catch(() => {});
   }
 
   async function evaluateAnswer(id: string, controller = newController()) {
@@ -401,14 +389,14 @@ export function SpeechPractice({ onStage }: { onStage?: (active: boolean, mode: 
         />
 
         {selectedMode && (
-          <div className="animate-fade-in grid gap-3 sm:grid-cols-[1fr_auto] sm:items-start">
-            {selectedCounts ? <TopicTiers counts={selectedCounts} plan={plan} /> : <div />}
-            <Link
+          <div className="animate-fade-in space-y-4">
+            {selectedCounts && <TopicTiers counts={selectedCounts} plan={plan} />}
+            <GuideLink
               href={tipsHref(selectedMode)}
-              className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-orange-200 bg-orange-50 px-4 text-sm font-semibold text-orange-800 hover:bg-orange-100 dark:border-orange-900 dark:bg-orange-950/40 dark:text-orange-200 dark:hover:bg-orange-900/40"
-            >
-              <BookMarked size={16} aria-hidden="true" /> {modeLabel} guide
-            </Link>
+              title={`${modeLabel} guide`}
+              detail="Structure, examples and drills for this speech type"
+              tile={MODE_STYLE[selectedMode]?.tone.tile}
+            />
           </div>
         )}
 
@@ -420,16 +408,16 @@ export function SpeechPractice({ onStage }: { onStage?: (active: boolean, mode: 
           loadingText="Picking your topic..."
           disabled={!selectedMode}
           aria-describedby="topic-hint"
-          className="w-full sm:w-auto"
+          className="min-h-12 w-full"
         >
           <Shuffle size={16} aria-hidden="true" /> Get a random topic
         </LoadingButton>
-        <p id="topic-hint" className="text-xs text-slate-500 dark:text-slate-400">
+        <p id="topic-hint" className="text-center text-xs text-slate-500 dark:text-slate-400">
           {selectedMode
             ? "Looking at topics is free. A session counts once your first answer is scored."
             : "Choose a speech type first."}
         </p>
-        <Allowance feature="speech_practice" noun="speech sessions" />
+        <p className="text-center"><Allowance feature="speech_practice" noun="speech sessions" /></p>
       </div>
     );
   }
@@ -487,7 +475,7 @@ export function SpeechPractice({ onStage }: { onStage?: (active: boolean, mode: 
       />
       {noticeBanner}
 
-      <div className="rounded-xl border border-slate-100 p-5 sm:p-6 dark:border-slate-800 dark:bg-slate-900">
+      <div className="rounded-xl border border-slate-200 bg-white p-5 sm:p-6 dark:border-slate-800 dark:bg-slate-900">
         <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
           <p className="text-xs font-medium uppercase tracking-wide text-slate-400 dark:text-slate-500">Your topic</p>
           {canShuffle && (
@@ -537,11 +525,12 @@ export function SpeechPractice({ onStage }: { onStage?: (active: boolean, mode: 
           onFinish={scores.length > 0 ? finish : undefined}
         />
       ) : !evaluation ? (
-        <div className="rounded-xl border border-slate-100 p-4 dark:border-slate-800 dark:bg-slate-900">
+        <div className="rounded-xl border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-900">
           {answerMode === "video" && sessionId && (
             <div className="mb-4">
               <CameraCoach
                 active={recorderPhase !== "transcribing" && !answerId}
+                recording={recorderPhase === "recording"}
                 onMetrics={(m) => { pendingMetrics.current = m; }}
               />
             </div>
@@ -552,11 +541,14 @@ export function SpeechPractice({ onStage }: { onStage?: (active: boolean, mode: 
               questionId={questionId!}
               token={token}
               onPhaseChange={setRecorderPhase}
-              onResult={async (result) => {
-                setLastSpeech({ words_per_minute: result.words_per_minute, filler_word_count: result.filler_word_count });
+              onResult={async (result, voice) => {
                 setAnswerId(result.answer_id);
                 setSpokenText(result.transcript);
-                await submitMetrics(result.answer_id);
+                const visual = pendingMetrics.current;
+                pendingMetrics.current = null;
+                setDelivery(await saveDelivery({
+                  token, sessionId, answerId: result.answer_id, visual, voice, wpm: result.words_per_minute,
+                }));
                 evaluateAnswer(result.answer_id);
               }}
             />
@@ -578,7 +570,7 @@ export function SpeechPractice({ onStage }: { onStage?: (active: boolean, mode: 
           )}
         </div>
       ) : (
-        <div className="animate-fade-in rounded-xl border border-slate-100 p-5 sm:p-6 dark:border-slate-800 dark:bg-slate-900">
+        <div className="animate-fade-in rounded-xl border border-slate-200 bg-white p-5 sm:p-6 dark:border-slate-800 dark:bg-slate-900">
           <p className="mb-3 text-2xl sm:text-3xl font-semibold text-slate-900 dark:text-slate-50">
             {evaluation.score}/10
           </p>
@@ -588,7 +580,7 @@ export function SpeechPractice({ onStage }: { onStage?: (active: boolean, mode: 
             </p>
           }>
             <EvaluationFeedback evaluation={evaluation} />
-            <DeliveryReport visual={lastVisual} speech={lastSpeech} plan={plan} />
+            <DeliveryReport delivery={delivery} />
           </ErrorBoundary>
 
           <div className="mt-4 flex flex-col gap-2 sm:flex-row sm:flex-wrap">

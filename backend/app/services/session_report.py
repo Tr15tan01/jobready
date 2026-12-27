@@ -11,6 +11,7 @@ from statistics import mean
 from typing import Iterable, Optional
 
 from app.models.interview import AnswerEvaluation, InterviewSession
+from app.services.delivery import delivery_of, present_delivery
 from app.services.progress_analytics import type_label
 from app.services.usage import is_paid
 
@@ -147,10 +148,12 @@ def build_report(session: InterviewSession, plan: str) -> dict:
         attempts = []
         for a in q.answers:
             speech = a.speech_metrics
+            delivery = delivery_of(a, "en")
             attempts.append({
                 "id": a.id, "transcript": a.transcript, "input_mode": a.input_mode, "created_at": a.created_at,
                 "words_per_minute": speech.words_per_minute if speech else None,
                 "filler_word_count": speech.filler_word_count if speech and paid else None,
+                "delivery": present_delivery(delivery, plan, first_question=q.order_index == 0) if delivery else None,
                 "evaluation": present_evaluation(a.evaluation, plan, first_question=q.order_index == 0) if a.evaluation else None,
             })
         questions.append({

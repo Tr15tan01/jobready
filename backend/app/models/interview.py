@@ -107,6 +107,9 @@ class InterviewAnswer(Base, UUIDPKMixin, TimestampMixin):
     retry_of_answer_id: Mapped[Optional[uuid.UUID]] = mapped_column(
         UUID(as_uuid=True), ForeignKey("interview_answers.id", ondelete="SET NULL"), nullable=True
     )
+    # Numbers measured in the browser while answering aloud, and the delivery
+    # score worked out from them (services/delivery.py). Never audio or video.
+    delivery: Mapped[Optional[dict]] = mapped_column(JSONB, nullable=True)
 
     question: Mapped["InterviewQuestion"] = relationship(
         back_populates="answers", foreign_keys=[question_id]

@@ -5,7 +5,7 @@ import { LogoWordmark } from "@/components/ui/logo";
 export const metadata = { title: "How video analysis works" };
 
 // Each claim here describes what the code actually does — see
-// camera-coach.tsx and voice-recorder.tsx. Keep them in sync.
+// camera-coach.tsx, voice-recorder.tsx, face-signals.ts and voice-signals.ts. Keep them in sync.
 const STEPS = [
   {
     icon: Camera,
@@ -16,33 +16,36 @@ const STEPS = [
   {
     icon: Cpu,
     color: "bg-indigo-600",
-    title: "Your device analyses it, frame by frame",
-    body: "A face-tracking model downloaded to your browser estimates where your face is and which way it's turned. This runs entirely on your own device.",
+    title: "Your device analyzes it, frame by frame",
+    body: "A face-tracking model downloaded to your browser estimates where your face is, where your eyes point, and whether you're smiling or lowering your brow. Your browser also measures pauses, loudness and pitch in your voice. All of this runs on your own device, and only while you record.",
   },
   {
     icon: BarChart3,
     color: "bg-emerald-600",
     title: "Only a few summary numbers are kept",
-    body: "When you stop recording, the camera switches off and we keep only numbers — like the share of time your face was in frame. No image or frame is ever sent.",
+    body: "When you stop recording, the camera switches off and we keep only numbers, such as how much of the time your eyes were on the camera, and the times you looked away or went silent. No image or frame is ever sent.",
   },
   {
     icon: Trash2,
     color: "bg-rose-600",
     title: "Your audio is transcribed, then discarded",
-    body: "Your voice is sent once to be transcribed into text. We keep the text and speaking metrics such as pace. The audio itself is not stored.",
+    body: "Your voice is sent once to be transcribed into text. We keep the text and measurements such as pace. The audio itself is not stored.",
   },
 ];
 
 const KEPT = [
   "The written transcript of your answer",
-  "Speaking pace (words per minute) and filler-word count",
-  "Face-in-frame %, gaze-toward-camera %, and a head-movement score",
+  "Speaking pace, filler words and hedging words such as “maybe”",
+  "How much of the time your face was in frame, your eyes were on the camera, and you were smiling or lowering your brow",
+  "Numbers for head movement, how much your expression changed, pauses, loudness and range of pitch",
+  "When you looked away, left the frame or paused, in seconds from the start",
+  "A delivery score worked out from these numbers (your expression isn't part of it)",
   "Your score and written feedback",
 ];
 const NEVER = [
   "Any video, image or single frame",
   "Any audio recording",
-  "Judgements about personality, honesty, emotion or confidence",
+  "Judgments about your personality, honesty, emotions or how you feel",
 ];
 
 export default function VideoPrivacyPage() {
@@ -64,7 +67,7 @@ export default function VideoPrivacyPage() {
 
         <ol className="mt-8 space-y-4">
           {STEPS.map(({ icon: Icon, color, title, body }, i) => (
-            <li key={title} className="flex gap-4 rounded-2xl border border-slate-100 bg-white p-5 dark:border-slate-800 dark:bg-slate-900">
+            <li key={title} className="flex gap-4 rounded-2xl border border-slate-200 bg-white p-5 dark:border-slate-800 dark:bg-slate-900">
               <span className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-xl text-white ${color}`}>
                 <Icon size={22} />
               </span>
@@ -102,7 +105,7 @@ export default function VideoPrivacyPage() {
 
         <p className="mt-6 text-sm text-slate-500 dark:text-slate-400">
           The visual measurements are rough coaching signals, affected by lighting and camera
-          angle — treat them as a nudge, not a precise score. You can delete everything at any
+          angle, and faces differ. Treat them as a nudge, not a precise score: they never change the score of your answer. You can delete everything at any
           time from Settings.
         </p>
         <p className="mt-4 text-sm">

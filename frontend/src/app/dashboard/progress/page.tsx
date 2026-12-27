@@ -6,9 +6,10 @@ import Link from "next/link";
 import { SessionList } from "@/components/session-list";
 import { ProgressChart } from "@/components/progress-chart";
 import {
-  ActivityStats, ChartCard, DailyActivityChart, DeliveryTrends, Insights, ScoreDistribution,
+  ActivityStats, ChartCard, DailyActivityChart, DeliveryOverTime, DeliveryTrends, Insights, ScoreDistribution,
   StreakCalendar, TypeBreakdown, WeekdayPattern, type Activity,
 } from "@/components/activity-charts";
+import { LockedNote } from "@/components/evaluation-feedback";
 import { LoadingPanel } from "@/components/ui/spinner";
 import { API_URL } from "@/lib/api-client";
 
@@ -113,6 +114,16 @@ export default function ProgressPage() {
               <h2 className="mb-3 text-sm font-semibold text-slate-900 dark:text-white">Session scores over time</h2>
               <ProgressChart history={summary.history} />
             </div>
+          )}
+
+          {activity.delivery ? (
+            <ChartCard title="Delivery, session by session" subtitle="How you come across when you answer aloud, over your last 12 recorded sessions">
+              <DeliveryOverTime delivery={activity.delivery} />
+            </ChartCard>
+          ) : activity.delivery === null && (
+            <ChartCard title="Delivery, session by session" subtitle="How you come across when you answer aloud">
+              <LockedNote title="On Pro" items={["Your delivery score, eye line, pauses and hedging over time", "What improved between your earlier and recent sessions"]} />
+            </ChartCard>
           )}
 
           {!enough ? (
